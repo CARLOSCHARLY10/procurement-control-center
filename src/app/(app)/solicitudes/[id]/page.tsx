@@ -9,24 +9,25 @@ import { accionHistorial, DECISIONES, dinero, PRIORIDADES, TIPOS_APROBADOR, type
 import { Encabezado } from "@/components/Encabezado";
 import { EstadoSolicitud } from "@/components/EstadoSolicitud";
 import { Aviso, Celda, Etiqueta, Tabla, Tarjeta } from "@/components/ui";
-import { Anular, Decidir, Enviar } from "./AccionesSolicitud";
+import { Anular, Decidir, Duplicar, Enviar } from "./AccionesSolicitud";
 
 export const metadata: Metadata = { title: "Ficha de solicitud" };
 
 type Nombre = { nombre_completo: string } | null;
 
-const DECISION_REGISTRADA = {
+const CONFIRMACIONES = {
   APROBAR: "Su aprobación quedó registrada.",
   RECHAZAR: "La solicitud fue rechazada y se avisó al solicitante.",
   DEVOLVER: "La solicitud fue devuelta al solicitante para que la corrija.",
+  DUPLICAR: "Se creó este borrador nuevo copiando la solicitud anterior. Revise los datos (sobre todo la fecha requerida) y envíelo cuando esté listo.",
 } as const;
 
 export default async function FichaSolicitud({ params, searchParams }: PageProps<"/solicitudes/[id]">) {
   const sesion = await exigirSesion();
   const { id } = await params;
   const { aviso, hecho } = await searchParams;
-  const confirmacion = typeof hecho === "string" && Object.hasOwn(DECISION_REGISTRADA, hecho)
-    ? DECISION_REGISTRADA[hecho as keyof typeof DECISION_REGISTRADA] : null;
+  const confirmacion = typeof hecho === "string" && Object.hasOwn(CONFIRMACIONES, hecho)
+    ? CONFIRMACIONES[hecho as keyof typeof CONFIRMACIONES] : null;
   if (!z.uuid().safeParse(id).success) notFound();
 
   const supabase = await crearClienteServidor();
@@ -148,6 +149,9 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
           </Tarjeta>
 
           {puedoAnular && <Tarjeta><Anular id={id} /></Tarjeta>}
+          {esSolicitante && (s.estado === "ANULADA" || s.estado === "RECHAZADA") && (
+            <Tarjeta titulo="¿Aún necesita esta compra?"><Duplicar id={id} /></Tarjeta>
+          )}
         </div>
       </div>
     </>

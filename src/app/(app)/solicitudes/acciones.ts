@@ -5,7 +5,7 @@ import { z } from "zod";
 import { exigirSesion } from "@/lib/auth";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { mensajeError, type EstadoFormulario } from "@/lib/formulario";
-import { PRIORIDADES, type Prioridad } from "@/lib/solicitudes";
+import { hoyEcuador, PRIORIDADES, type Prioridad } from "@/lib/solicitudes";
 
 const esquemaLinea = z.object({
   descripcion: z.string().trim().min(2, "Describa cada línea").max(500),
@@ -115,4 +115,49 @@ export async function anularSolicitud(_: EstadoFormulario, formData: FormData): 
   if (error) return { mensaje: mensajeError(error) };
   revalidatePath(`/solicitudes/${datos.data.id}`);
   return { ok: true, mensaje: "Solicitud anulada." };
+}
+
+/** Crea un borrador nuevo copiando una solicitud propia anulada o rechazada (la original no cambia). */
+export async function duplicarSolicitud(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  const sesion = await exigirSesion();
+  const sid = id.safeParse(formData.get("id"));
+  if (!sid.success) return { mensaje: "Solicitud no válida." };
+  const supabase = await crearClienteServidor();
+  const { data: original } = await supabase
+    .from("solicitudes")
+    .select("solicitante_id, estado, centro_costo_id, categoria_id, titulo, descripcion, fecha_requerida, prioridad")
+    .eq("id", sid.data)
+    .maybeSingle();
+  if (!original || original.solicitante_id !== sesion.usuarioId || !["ANULADA", "RECHAZADA"].includes(original.estado)) {
+    return { mensaje: "Solo puede duplicar sus solicitudes anuladas o rechazadas." };
+  }
+  const { data: lineas, error: errorLectura } = await supabase
+    .from("solicitud_lineas")
+    .select("orden, descripcion, cantidad, unidad, precio_estimado")
+    .eq("solicitud_id", sid.data)
+    .order("orden");
+  if (errorLectura) return { mensaje: mensajeError(errorLectura) };
+
+  const hoy = hoyEcuador();
+  const { data: nueva, error } = await supabase
+    .from("solicitudes")
+    .insert({
+      centro_costo_id: original.centro_costo_id,
+      categoria_id: original.categoria_id,
+      titulo: original.titulo,
+      descripcion: original.descripcion,
+      prioridad: original.prioridad,
+      fecha_requerida: original.fecha_requerida < hoy ? hoy : original.fecha_requerida,
+    })
+    .select("id")
+    .single();
+  if (error) return { mensaje: mensajeError(error) };
+  if (lineas?.length) {
+    const { error: errorLineas } = await supabase
+      .from("solicitud_lineas")
+      .insert(lineas.map((l) => ({ ...l, solicitud_id: nueva.id })));
+    if (errorLineas) return { mensaje: mensajeError(errorLineas) };
+  }
+  revalidatePath("/solicitudes");
+  redirect(`/solicitudes/${nueva.id}?hecho=DUPLICAR`);
 }

@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
-import { anularSolicitud, decidirSolicitud, enviarSolicitud } from "../acciones";
+import { anularSolicitud, decidirSolicitud, duplicarSolicitud, enviarSolicitud } from "../acciones";
 import { Aviso, Boton, Campo } from "@/components/ui";
 import { BotonEnvio } from "@/components/BotonEnvio";
 
@@ -51,6 +51,18 @@ export function Anular({ id }: { id: string }) {
         <BotonEnvio variante="peligro" textoEnviando="Anulando…">Confirmar anulación</BotonEnvio>
         <Boton type="button" variante="secundario" onClick={() => setAbierto(false)}>Cancelar</Boton>
       </div>
+    </form>
+  );
+}
+
+export function Duplicar({ id }: { id: string }) {
+  const [estado, accion] = useActionState(duplicarSolicitud, null);
+  return (
+    <form action={accion} className="space-y-2">
+      {estado?.mensaje && <Aviso tipo="error">{estado.mensaje}</Aviso>}
+      <input type="hidden" name="id" value={id} />
+      <p className="text-sm text-slate-600">Cree un borrador nuevo con los mismos datos y líneas para corregirlo y enviarlo. Esta solicitud no cambia.</p>
+      <BotonEnvio textoEnviando="Duplicando…">Duplicar solicitud</BotonEnvio>
     </form>
   );
 }
