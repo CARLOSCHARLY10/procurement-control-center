@@ -1,0 +1,155 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { z } from "zod";
+import { exigirSesion, tieneAlguno } from "@/lib/auth";
+import { crearClienteServidor } from "@/lib/supabase/server";
+import { fechaHora } from "@/lib/fechas";
+import { accionHistorial, DECISIONES, dinero, PRIORIDADES, TIPOS_APROBADOR, type Prioridad } from "@/lib/solicitudes";
+import { Encabezado } from "@/components/Encabezado";
+import { EstadoSolicitud } from "@/components/EstadoSolicitud";
+import { Aviso, Celda, Etiqueta, Tabla, Tarjeta } from "@/components/ui";
+import { Anular, Decidir, Enviar } from "./AccionesSolicitud";
+
+export const metadata: Metadata = { title: "Ficha de solicitud" };
+
+type Nombre = { nombre_completo: string } | null;
+
+const DECISION_REGISTRADA = {
+  APROBAR: "Su aprobación quedó registrada.",
+  RECHAZAR: "La solicitud fue rechazada y se avisó al solicitante.",
+  DEVOLVER: "La solicitud fue devuelta al solicitante para que la corrija.",
+} as const;
+
+export default async function FichaSolicitud({ params, searchParams }: PageProps<"/solicitudes/[id]">) {
+  const sesion = await exigirSesion();
+  const { id } = await params;
+  const { aviso, hecho } = await searchParams;
+  const confirmacion = typeof hecho === "string" && Object.hasOwn(DECISION_REGISTRADA, hecho)
+    ? DECISION_REGISTRADA[hecho as keyof typeof DECISION_REGISTRADA] : null;
+  if (!z.uuid().safeParse(id).success) notFound();
+
+  const supabase = await crearClienteServidor();
+  const [{ data: s }, { data: lineas }, { data: aprobaciones }, { data: historial }, { data: pendientes }] = await Promise.all([
+    supabase
+      .from("solicitudes")
+      .select("*, solicitante:perfiles!solicitudes_solicitante_id_fkey(nombre_completo, email), area:areas(nombre), centro:centros_costo(codigo, nombre), categoria:categorias_compra(nombre)")
+      .eq("id", id)
+      .maybeSingle(),
+    supabase.from("solicitud_lineas").select("id, orden, descripcion, cantidad, unidad, precio_estimado, subtotal").eq("solicitud_id", id).order("orden"),
+    supabase.from("aprobaciones").select("id, ronda, nivel, tipo_aprobador, decision, comentario, decidido_en, aprobador:perfiles(nombre_completo)").eq("solicitud_id", id).order("ronda", { ascending: false }).order("nivel"),
+    supabase.from("historial_estados").select("id, accion, estado_nuevo, comentario, ocurrido_en, usuario_id").eq("entidad", "SOLICITUD").eq("registro_id", id).order("ocurrido_en", { ascending: false }),
+    supabase.rpc("mis_aprobaciones_pendientes"),
+  ]);
+  if (!s) notFound(); // no existe o RLS no le permite verla
+
+  const esSolicitante = s.solicitante_id === sesion.usuarioId;
+  const puedoDecidir = ((pendientes ?? []) as { solicitud_id: string }[]).some((p) => p.solicitud_id === id);
+  const puedoAnular =
+    (esSolicitante && ["BORRADOR", "EN_APROBACION"].includes(s.estado)) ||
+    (tieneAlguno(sesion, ["JEFATURA"]) && ["BORRADOR", "EN_APROBACION", "APROBADA"].includes(s.estado));
+
+  // Nombres de quienes actuaron en el historial (perfiles visibles para usuarios activos)
+  const ids = [...new Set((historial ?? []).map((h) => h.usuario_id).filter(Boolean))] as string[];
+  const { data: actores } = ids.length ? await supabase.from("perfiles").select("id, nombre_completo").in("id", ids) : { data: [] };
+  const nombreDe = new Map((actores ?? []).map((a) => [a.id, a.nombre_completo]));
+  const rondaActual = s.ronda as number;
+  const flujo = (aprobaciones ?? []).filter((a) => a.ronda === rondaActual);
+
+  return (
+    <>
+      <p className="mb-2 text-sm"><Link href="/solicitudes" className="text-blue-700 hover:underline">← Solicitudes</Link></p>
+      <Encabezado
+        titulo={`${s.codigo ?? "Borrador"} · ${s.titulo}`}
+        descripcion={`Solicitado por ${(s.solicitante as Nombre)?.nombre_completo ?? "—"} el ${fechaHora(s.creado_en)}`}
+        acciones={<EstadoSolicitud estado={s.estado} />}
+      />
+      {confirmacion && <div className="mb-4"><Aviso tipo="exito">{confirmacion}</Aviso></div>}
+      {typeof aviso === "string" && <div className="mb-4"><Aviso tipo="error">El borrador se guardó, pero no se pudo enviar: {aviso}</Aviso></div>}
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          <Tarjeta titulo="Datos generales">
+            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+              <div><dt className="text-slate-500">Área</dt><dd>{(s.area as { nombre: string } | null)?.nombre}</dd></div>
+              <div><dt className="text-slate-500">Centro de costo</dt><dd>{(s.centro as { codigo: string; nombre: string } | null)?.codigo} · {(s.centro as { nombre: string } | null)?.nombre}</dd></div>
+              <div><dt className="text-slate-500">Categoría</dt><dd>{(s.categoria as { nombre: string } | null)?.nombre}</dd></div>
+              <div><dt className="text-slate-500">Fecha requerida</dt><dd>{s.fecha_requerida}</dd></div>
+              <div><dt className="text-slate-500">Prioridad</dt><dd>{PRIORIDADES[s.prioridad as Prioridad]}</dd></div>
+              <div><dt className="text-slate-500">Monto estimado</dt><dd className="font-semibold">{dinero(s.monto_estimado, s.moneda)}</dd></div>
+              <div className="sm:col-span-2"><dt className="text-slate-500">Descripción y justificación</dt><dd className="whitespace-pre-line">{s.descripcion}</dd></div>
+            </dl>
+          </Tarjeta>
+
+          <Tarjeta titulo="Líneas">
+            <Tabla columnas={["#", "Descripción", "Cantidad", "Precio unit.", "Subtotal"]} vacio={!lineas?.length}>
+              {lineas?.map((l) => (
+                <tr key={l.id}>
+                  <Celda>{l.orden}</Celda>
+                  <Celda>{l.descripcion}</Celda>
+                  <Celda>{Number(l.cantidad)} {l.unidad}</Celda>
+                  <Celda>{dinero(l.precio_estimado, s.moneda)}</Celda>
+                  <Celda className="text-right">{dinero(l.subtotal, s.moneda)}</Celda>
+                </tr>
+              ))}
+            </Tabla>
+          </Tarjeta>
+
+          <Tarjeta titulo="Historial">
+            {historial?.length ? (
+              <ol className="space-y-3">
+                {historial.map((h) => (
+                  <li key={h.id} className="border-l-2 border-blue-200 pl-3 text-sm">
+                    <p className="font-medium">{accionHistorial(h.accion)}</p>
+                    <p className="text-xs text-slate-500">{fechaHora(h.ocurrido_en)} · {nombreDe.get(h.usuario_id ?? "") ?? "Sistema"}</p>
+                    {h.comentario && <p className="mt-1 text-slate-700">“{h.comentario}”</p>}
+                  </li>
+                ))}
+              </ol>
+            ) : <p className="text-sm text-slate-500">Aún no se ha enviado.</p>}
+          </Tarjeta>
+        </div>
+
+        <div className="space-y-6">
+          {puedoDecidir && (
+            <Tarjeta titulo={`Su decisión · nivel ${s.nivel_actual} de ${s.niveles_total}`}><Decidir id={id} /></Tarjeta>
+          )}
+          {esSolicitante && s.estado === "BORRADOR" && (
+            <Tarjeta titulo="Borrador">
+              <div className="space-y-3">
+                <Link href={`/solicitudes/${id}/editar`} className="inline-flex rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50">Editar</Link>
+                <Enviar id={id} />
+              </div>
+            </Tarjeta>
+          )}
+
+          <Tarjeta titulo="Flujo de aprobación">
+            {flujo.length ? (
+              <ol className="space-y-3">
+                {flujo.map((a) => {
+                  const d = DECISIONES[a.decision as keyof typeof DECISIONES];
+                  const actual = s.estado === "EN_APROBACION" && a.nivel === s.nivel_actual;
+                  return (
+                    <li key={a.id} className={`rounded-lg border p-3 text-sm ${actual ? "border-blue-300 bg-blue-50" : "border-slate-200"}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium">Nivel {a.nivel}</span>
+                        <Etiqueta color={d.color}>{d.etiqueta}</Etiqueta>
+                      </div>
+                      <p className="text-xs text-slate-600">{TIPOS_APROBADOR[a.tipo_aprobador as keyof typeof TIPOS_APROBADOR]}</p>
+                      {a.decidido_en && (
+                        <p className="mt-1 text-xs text-slate-500">{(a.aprobador as unknown as Nombre)?.nombre_completo} · {fechaHora(a.decidido_en)}</p>
+                      )}
+                      {a.comentario && <p className="mt-1 text-slate-700">“{a.comentario}”</p>}
+                    </li>
+                  );
+                })}
+              </ol>
+            ) : <p className="text-sm text-slate-500">Se define al enviar la solicitud, según las reglas de aprobación.</p>}
+          </Tarjeta>
+
+          {puedoAnular && <Tarjeta><Anular id={id} /></Tarjeta>}
+        </div>
+      </div>
+    </>
+  );
+}

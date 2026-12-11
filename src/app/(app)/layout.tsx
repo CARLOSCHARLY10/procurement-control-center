@@ -3,10 +3,20 @@ import { exigirSesion } from "@/lib/auth";
 import { menuPara, NOMBRE_ROL } from "@/lib/roles";
 import { cerrarSesion } from "@/app/login/acciones";
 import { MenuLateral } from "@/components/MenuLateral";
+import { crearClienteServidor } from "@/lib/supabase/server";
 
 export default async function LayoutApp({ children }: LayoutProps<"/">) {
   const sesion = await exigirSesion();
-  const menu = menuPara(sesion.roles).map(({ href, etiqueta }) => ({ href, etiqueta }));
+  const supabase = await crearClienteServidor();
+  const [{ count: noLeidas }, { data: pendientes }] = await Promise.all([
+    supabase.from("notificaciones").select("id", { count: "exact", head: true }).eq("leida", false),
+    supabase.rpc("mis_aprobaciones_pendientes"),
+  ]);
+  const contadores: Record<string, number> = {
+    "/notificaciones": noLeidas ?? 0,
+    "/aprobaciones": (pendientes ?? []).length,
+  };
+  const menu = menuPara(sesion.roles).map(({ href, etiqueta }) => ({ href, etiqueta, contador: contadores[href] ?? 0 }));
 
   return (
     <div className="flex min-h-screen">

@@ -1,0 +1,118 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { exigirSesion } from "@/lib/auth";
+import { crearClienteServidor } from "@/lib/supabase/server";
+import { mensajeError, type EstadoFormulario } from "@/lib/formulario";
+import { PRIORIDADES, type Prioridad } from "@/lib/solicitudes";
+
+const esquemaLinea = z.object({
+  descripcion: z.string().trim().min(2, "Describa cada línea").max(500),
+  cantidad: z.coerce.number().positive("La cantidad debe ser mayor que cero").max(1e9),
+  unidad: z.string().trim().min(1).max(20),
+  precio_estimado: z.coerce.number().min(0, "El precio no puede ser negativo").max(1e11),
+});
+
+const esquemaSolicitud = z.object({
+  id: z.uuid().optional().or(z.literal("").transform(() => undefined)),
+  titulo: z.string().trim().min(3, "El título debe tener al menos 3 caracteres").max(150),
+  descripcion: z.string().trim().min(3, "Describa la necesidad y su justificación").max(4000),
+  centro_costo_id: z.uuid("Seleccione un centro de costo"),
+  categoria_id: z.uuid("Seleccione una categoría"),
+  fecha_requerida: z.iso.date("Indique la fecha requerida"),
+  prioridad: z.enum(Object.keys(PRIORIDADES) as [Prioridad, ...Prioridad[]]),
+  lineas: z
+    .string()
+    .transform((t, ctx) => {
+      try {
+        return JSON.parse(t);
+      } catch {
+        ctx.addIssue({ code: "custom", message: "Líneas no válidas" });
+        return z.NEVER;
+      }
+    })
+    .pipe(z.array(esquemaLinea).min(1, "Agregue al menos una línea").max(100, "Máximo 100 líneas")),
+  enviar: z.string().optional(),
+});
+
+/** Guarda un borrador (nuevo o existente) y, si se pide, lo envía a aprobación. */
+export async function guardarSolicitud(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  await exigirSesion();
+  const datos = esquemaSolicitud.safeParse(Object.fromEntries(formData));
+  if (!datos.success) return { mensaje: datos.error.issues[0].message };
+  const { id, lineas, enviar, ...cabecera } = datos.data;
+  const supabase = await crearClienteServidor();
+
+  let solicitudId = id;
+  if (solicitudId) {
+    const { data, error } = await supabase.from("solicitudes").update(cabecera).eq("id", solicitudId).select("id");
+    if (error) return { mensaje: mensajeError(error) };
+    if (!data?.length) return { mensaje: "Solo se pueden editar sus solicitudes en borrador." };
+    const { error: errorBorrado } = await supabase.from("solicitud_lineas").delete().eq("solicitud_id", solicitudId);
+    if (errorBorrado) return { mensaje: mensajeError(errorBorrado) };
+  } else {
+    const { data, error } = await supabase.from("solicitudes").insert(cabecera).select("id").single();
+    if (error) return { mensaje: mensajeError(error) };
+    solicitudId = data.id as string;
+  }
+
+  const { error: errorLineas } = await supabase
+    .from("solicitud_lineas")
+    .insert(lineas.map((l, i) => ({ ...l, solicitud_id: solicitudId, orden: i + 1 })));
+  if (errorLineas) return { mensaje: mensajeError(errorLineas) };
+
+  if (enviar === "1") {
+    const { error } = await supabase.rpc("solicitud_enviar", { p_id: solicitudId });
+    if (error) {
+      revalidatePath("/solicitudes");
+      redirect(`/solicitudes/${solicitudId}?aviso=${encodeURIComponent(mensajeError(error))}`);
+    }
+  }
+  revalidatePath("/solicitudes");
+  redirect(`/solicitudes/${solicitudId}`);
+}
+
+const id = z.uuid();
+
+export async function enviarSolicitud(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  await exigirSesion();
+  const sid = id.safeParse(formData.get("id"));
+  if (!sid.success) return { mensaje: "Solicitud no válida." };
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.rpc("solicitud_enviar", { p_id: sid.data });
+  if (error) return { mensaje: mensajeError(error) };
+  revalidatePath(`/solicitudes/${sid.data}`);
+  return { ok: true, mensaje: `Solicitud ${data} enviada a aprobación.` };
+}
+
+export async function decidirSolicitud(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  await exigirSesion();
+  const datos = z
+    .object({ id, decision: z.enum(["APROBAR", "RECHAZAR", "DEVOLVER"]), comentario: z.string().max(2000).optional() })
+    .safeParse(Object.fromEntries(formData));
+  if (!datos.success) return { mensaje: "Solicitud no válida." };
+  if (datos.data.decision !== "APROBAR" && !datos.data.comentario?.trim()) return { mensaje: "Indique el motivo." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("solicitud_decidir", {
+    p_id: datos.data.id,
+    p_decision: datos.data.decision,
+    p_comentario: datos.data.comentario ?? null,
+  });
+  if (error) return { mensaje: mensajeError(error) };
+  revalidatePath(`/solicitudes/${datos.data.id}`);
+  revalidatePath("/aprobaciones");
+  // La ficha muestra un aviso fijo según la decisión (el panel de decisión ya no aparece tras decidir).
+  redirect(`/solicitudes/${datos.data.id}?hecho=${datos.data.decision}`);
+}
+
+export async function anularSolicitud(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  await exigirSesion();
+  const datos = z.object({ id, motivo: z.string().trim().min(3, "Indique el motivo").max(2000) }).safeParse(Object.fromEntries(formData));
+  if (!datos.success) return { mensaje: datos.error.issues[0].message };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("solicitud_anular", { p_id: datos.data.id, p_motivo: datos.data.motivo });
+  if (error) return { mensaje: mensajeError(error) };
+  revalidatePath(`/solicitudes/${datos.data.id}`);
+  return { ok: true, mensaje: "Solicitud anulada." };
+}

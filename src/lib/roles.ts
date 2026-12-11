@@ -22,10 +22,14 @@ export type ItemMenu = { href: string; etiqueta: string; roles: Rol[] | "todos" 
 
 export const MENU: ItemMenu[] = [
   { href: "/", etiqueta: "Inicio", roles: "todos" },
+  { href: "/solicitudes", etiqueta: "Solicitudes", roles: ["SOLICITANTE", "JEFATURA", "APROBADOR", "AUDITOR", "ADMIN", "COMPRADOR"] },
+  { href: "/aprobaciones", etiqueta: "Bandeja de aprobación", roles: ["APROBADOR", "JEFATURA"] },
+  { href: "/notificaciones", etiqueta: "Notificaciones", roles: "todos" },
   { href: "/admin/usuarios", etiqueta: "Usuarios y roles", roles: ["ADMIN", "JEFATURA", "AUDITOR"] },
   { href: "/admin/areas", etiqueta: "Áreas", roles: "todos" },
   { href: "/admin/centros-costo", etiqueta: "Centros de costo", roles: "todos" },
   { href: "/admin/categorias", etiqueta: "Categorías de compra", roles: "todos" },
+  { href: "/admin/reglas-aprobacion", etiqueta: "Reglas de aprobación", roles: ["ADMIN", "JEFATURA", "AUDITOR"] },
   { href: "/auditoria", etiqueta: "Auditoría", roles: ["ADMIN", "JEFATURA", "AUDITOR"] },
   { href: "/cuenta/seguridad", etiqueta: "Mi seguridad", roles: "todos" },
 ];

@@ -35,6 +35,18 @@ Plataforma web para gestionar solicitudes de compra, órdenes de compra, aprobac
 - La auditoría no se puede modificar ni borrar, ni siquiera con privilegios de base de datos.
 - La llave secreta de Supabase solo existe en el servidor y solo se usa para invitar y bloquear accesos.
 
+## Qué incluye la Fase 2
+
+- **Solicitudes de compra** con líneas (descripción, cantidad, unidad, precio estimado) y monto calculado automáticamente en USD.
+- **Código único** `SOL-AAAA-NNNNNN`, asignado por la base de datos al enviar a aprobación (no se repite ni se reutiliza; el año se toma en hora de Ecuador).
+- Borradores editables solo por su autor; al enviar, la solicitud queda bloqueada.
+- **Reglas de aprobación configurables** (Administrador): por área, categoría y rango de monto, hasta 5 niveles; el aprobador puede ser el Aprobador del área, la Jefatura o un usuario específico. Sin reglas, aplica un nivel con el Aprobador del área.
+- **Bandeja de aprobación**: aprobar, rechazar o devolver para corregir (motivo obligatorio al rechazar o devolver). Al devolver, la solicitud conserva su código.
+- Separación de funciones: nadie aprueba su propia solicitud ni dos niveles de la misma ronda.
+- Anulación con motivo (el solicitante mientras no esté aprobada; la Jefatura también aprobadas).
+- Historial de estados inalterable y **notificaciones** en la aplicación; al aprobarse, la Jefatura recibe aviso para asignar comprador.
+- El solicitante solo ve sus solicitudes; el aprobador ve las de su área enviadas a aprobación; Jefatura y Auditor ven todas.
+
 ## Estructura
 
 ```
@@ -76,7 +88,7 @@ Los correos locales se ven en http://127.0.0.1:54324 (Mailpit).
 ## Pruebas
 
 ```bash
-npx supabase test db   # 35 pruebas de seguridad de la base de datos (RLS, roles, auditoría)
+npx supabase test db   # 82 pruebas de seguridad de la base de datos (RLS, roles, auditoría, solicitudes y aprobaciones)
 npm run lint
 npm run build
 ```
