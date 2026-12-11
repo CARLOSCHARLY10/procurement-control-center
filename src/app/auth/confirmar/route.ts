@@ -1,0 +1,20 @@
+import { type NextRequest, NextResponse } from "next/server";
+import type { EmailOtpType } from "@supabase/supabase-js";
+import { crearClienteServidor } from "@/lib/supabase/server";
+
+const TIPOS_PERMITIDOS: EmailOtpType[] = ["invite", "recovery"];
+
+/** Recibe el enlace de invitación o recuperación enviado por correo y abre la sesión. */
+export async function GET(request: NextRequest) {
+  const { searchParams } = request.nextUrl;
+  const tokenHash = searchParams.get("token_hash");
+  const tipo = searchParams.get("type") as EmailOtpType | null;
+  const destino = "/cuenta/definir-clave";
+
+  if (tokenHash && tipo && TIPOS_PERMITIDOS.includes(tipo)) {
+    const supabase = await crearClienteServidor();
+    const { error } = await supabase.auth.verifyOtp({ type: tipo, token_hash: tokenHash });
+    if (!error) return NextResponse.redirect(new URL(destino, request.url));
+  }
+  return NextResponse.redirect(new URL("/login?error=enlace", request.url));
+}

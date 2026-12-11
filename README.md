@@ -1,36 +1,100 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Procurement Control Center – Grupo Consenso
 
-## Getting Started
+Plataforma web para gestionar solicitudes de compra, órdenes de compra, aprobaciones, proveedores y trazabilidad.
 
-First, run the development server:
+**Estado:** Fase 1 – Base segura (acceso, usuarios y roles, catálogos, RLS y auditoría).
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Tecnología
+
+| Pieza | Uso |
+| --- | --- |
+| Next.js 16 + TypeScript | Pantallas y lógica de servidor |
+| Tailwind CSS 4 | Diseño |
+| Supabase (PostgreSQL, Auth, Storage) | Datos, usuarios, archivos |
+| Row Level Security | Permisos por fila en la base de datos |
+| Vercel | Publicación |
+
+## Qué incluye la Fase 1
+
+- Inicio de sesión con usuario personal; alta **solo por invitación** (no hay registro libre).
+- Definición y recuperación de contraseña por correo (mín. 10 caracteres, mayúscula, minúscula y número).
+- **Verificación en dos pasos (MFA)** obligatoria para Administrador, Jefatura y Aprobador.
+- Usuarios y roles: invitar, asignar o revocar roles (con alcance por área y vigencia), desactivar usuarios (bloquea el acceso de inmediato).
+- Catálogos: áreas, centros de costo y categorías de compra.
+- Auditoría automática e inalterable de todos los cambios y de inicios/cierres de sesión.
+- Menú según el perfil y validación de permisos en servidor y base de datos.
+
+### Reglas de seguridad aplicadas en la base de datos
+
+- RLS activado en todas las tablas; el usuario anónimo no tiene acceso a nada.
+- Solo el Administrador crea o modifica catálogos, usuarios y roles.
+- Nadie puede asignarse o modificarse sus propios roles, ni desactivarse a sí mismo.
+- Un Administrador no puede tener roles operativos de compras (separación de funciones).
+- Siempre queda al menos un Administrador activo.
+- No hay borrados físicos: los registros se desactivan.
+- La auditoría no se puede modificar ni borrar, ni siquiera con privilegios de base de datos.
+- La llave secreta de Supabase solo existe en el servidor y solo se usa para invitar y bloquear accesos.
+
+## Estructura
+
+```
+src/
+  app/
+    login/, recuperar/, auth/confirmar/, cuenta/   Acceso, contraseña y MFA
+    (app)/                                         Área privada (exige sesión)
+      admin/usuarios, admin/areas, admin/centros-costo, admin/categorias
+      auditoria/
+  components/                                      Componentes de interfaz
+  lib/                                             Sesión, roles, clientes de Supabase
+  proxy.ts                                         Renueva la sesión y protege rutas
+supabase/
+  migrations/                                      Esquema, reglas RLS y auditoría
+  tests/                                           Pruebas automáticas de seguridad (pgTAP)
+  templates/                                       Correos de invitación y recuperación
+scripts/crear-administrador.mjs                    Alta del primer administrador
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Desarrollo local
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Requisitos: Node.js 22+, Docker.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm install
+npx supabase start          # base de datos local con Auth y correo de prueba
+cp .env.example .env.local  # complete las llaves que muestra "npx supabase status"
+npm run dev                 # http://localhost:3000
+```
 
-## Learn More
+Primer administrador:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+node --env-file=.env.local scripts/crear-administrador.mjs admin@empresa.com "Nombre Apellido"
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Los correos locales se ven en http://127.0.0.1:54324 (Mailpit).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Pruebas
 
-## Deploy on Vercel
+```bash
+npx supabase test db   # 35 pruebas de seguridad de la base de datos (RLS, roles, auditoría)
+npm run lint
+npm run build
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Publicación (entorno de Pruebas y Producción)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Crear un proyecto en Supabase (plan Pro para Producción) con cuenta corporativa.
+2. Aplicar las migraciones: `npx supabase link --project-ref <ref>` y `npx supabase db push`.
+3. En Supabase → Authentication:
+   - Desactivar "Allow new users to sign up".
+   - Activar MFA (TOTP).
+   - Site URL = URL de la aplicación; agregar `https://<dominio>/**` a Redirect URLs.
+   - Copiar las plantillas de `supabase/templates/` en *Invite user* y *Reset password*.
+   - Configurar un SMTP propio (por ejemplo, Resend) para enviar correos.
+4. En Vercel, importar el repositorio y definir las variables de `.env.example`.
+   `SUPABASE_SECRET_KEY` solo como variable de servidor (nunca con prefijo `NEXT_PUBLIC_`).
+5. Crear el primer administrador con el script.
+
+## Integraciones futuras
+
+SAP y Ariba no están conectados. El diseño deja preparada una capa de integración para una conexión futura autorizada.

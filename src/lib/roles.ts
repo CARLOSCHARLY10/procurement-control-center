@@ -1,0 +1,35 @@
+export const ROLES = ["ADMIN", "JEFATURA", "COMPRADOR", "SOLICITANTE", "APROBADOR", "AUDITOR"] as const;
+export type Rol = (typeof ROLES)[number];
+
+export const NOMBRE_ROL: Record<Rol, string> = {
+  ADMIN: "Administrador",
+  JEFATURA: "Jefatura de Compras",
+  COMPRADOR: "Comprador",
+  SOLICITANTE: "Solicitante",
+  APROBADOR: "Aprobador",
+  AUDITOR: "Auditor",
+};
+
+/** Roles que deben usar doble factor (MFA) obligatoriamente. */
+export const ROLES_CON_MFA: Rol[] = ["ADMIN", "JEFATURA", "APROBADOR"];
+
+export function esRol(valor: unknown): valor is Rol {
+  return typeof valor === "string" && (ROLES as readonly string[]).includes(valor);
+}
+
+/** Opciones de menú visibles por rol (la seguridad real está en servidor y base de datos). */
+export type ItemMenu = { href: string; etiqueta: string; roles: Rol[] | "todos" };
+
+export const MENU: ItemMenu[] = [
+  { href: "/", etiqueta: "Inicio", roles: "todos" },
+  { href: "/admin/usuarios", etiqueta: "Usuarios y roles", roles: ["ADMIN", "JEFATURA", "AUDITOR"] },
+  { href: "/admin/areas", etiqueta: "Áreas", roles: "todos" },
+  { href: "/admin/centros-costo", etiqueta: "Centros de costo", roles: "todos" },
+  { href: "/admin/categorias", etiqueta: "Categorías de compra", roles: "todos" },
+  { href: "/auditoria", etiqueta: "Auditoría", roles: ["ADMIN", "JEFATURA", "AUDITOR"] },
+  { href: "/cuenta/seguridad", etiqueta: "Mi seguridad", roles: "todos" },
+];
+
+export function menuPara(roles: Rol[]): ItemMenu[] {
+  return MENU.filter((i) => i.roles === "todos" || i.roles.some((r) => roles.includes(r)));
+}

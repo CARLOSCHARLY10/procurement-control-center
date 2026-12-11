@@ -1,0 +1,85 @@
+import type { Metadata } from "next";
+import { exigirSesion, tieneAlguno } from "@/lib/auth";
+import { crearClienteServidor } from "@/lib/supabase/server";
+import { Encabezado } from "@/components/Encabezado";
+import { Campo, Celda, Entrada, Etiqueta, Selector, Tabla, Tarjeta } from "@/components/ui";
+import { FormularioCatalogo } from "@/components/FormularioCatalogo";
+import { BotonEstado } from "@/components/BotonEstado";
+import { cambiarEstadoCatalogo, guardarCatalogo } from "../acciones-catalogos";
+
+export const metadata: Metadata = { title: "Categorías de compra" };
+
+type Categoria = {
+  id: string; nombre: string; descripcion: string | null; dias_atencion: number | null; activo: boolean;
+  comprador_defecto_id: string | null; comprador: { nombre_completo: string } | null;
+};
+
+export default async function PaginaCategorias() {
+  const sesion = await exigirSesion();
+  const esAdmin = tieneAlguno(sesion, ["ADMIN"]);
+  const supabase = await crearClienteServidor();
+  const [{ data }, { data: compradores }] = await Promise.all([
+    supabase
+      .from("categorias_compra")
+      .select("id, nombre, descripcion, dias_atencion, activo, comprador_defecto_id, comprador:perfiles!categorias_compra_comprador_defecto_id_fkey(nombre_completo)")
+      .order("activo", { ascending: false })
+      .order("nombre"),
+    // Usuarios activos con rol Comprador (vista permitida al administrador por RLS)
+    supabase.from("usuario_roles").select("usuario_id, perfiles!inner(nombre_completo, activo)").eq("rol", "COMPRADOR").eq("activo", true).eq("perfiles.activo", true),
+  ]);
+  const categorias = (data ?? []) as unknown as Categoria[];
+  const listaCompradores = Array.from(
+    new Map(((compradores ?? []) as unknown as { usuario_id: string; perfiles: { nombre_completo: string } }[]).map((c) => [c.usuario_id, c.perfiles.nombre_completo])),
+  );
+  const opciones = [<option key="" value="">Sin comprador por defecto</option>, ...listaCompradores.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)];
+
+  const guardar = guardarCatalogo.bind(null, "categorias_compra");
+  const cambiarEstado = cambiarEstadoCatalogo.bind(null, "categorias_compra");
+
+  return (
+    <>
+      <Encabezado titulo="Categorías de compra" descripcion="Clasifican los requerimientos y permiten proponer un comprador y un plazo de atención." />
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <Tabla columnas={esAdmin ? ["Nombre", "Comprador por defecto", "Días de atención", "Estado", ""] : ["Nombre", "Comprador por defecto", "Días de atención", "Estado"]} vacio={!categorias.length}>
+            {categorias.map((c) => (
+              <tr key={c.id}>
+                <Celda>
+                  {esAdmin ? (
+                    <details>
+                      <summary className="cursor-pointer text-blue-800">{c.nombre}</summary>
+                      <div className="mt-3 w-72">
+                        <FormularioCatalogo accion={guardar}>
+                          <input type="hidden" name="id" value={c.id} />
+                          <Campo etiqueta="Nombre"><Entrada name="nombre" defaultValue={c.nombre} required /></Campo>
+                          <Campo etiqueta="Descripción"><Entrada name="descripcion" defaultValue={c.descripcion ?? ""} /></Campo>
+                          <Campo etiqueta="Comprador por defecto"><Selector name="comprador_defecto_id" defaultValue={c.comprador_defecto_id ?? ""}>{opciones}</Selector></Campo>
+                          <Campo etiqueta="Días de atención esperados"><Entrada name="dias_atencion" type="number" min={1} max={365} defaultValue={c.dias_atencion ?? ""} /></Campo>
+                        </FormularioCatalogo>
+                      </div>
+                    </details>
+                  ) : c.nombre}
+                  {c.descripcion && <p className="text-xs text-slate-500">{c.descripcion}</p>}
+                </Celda>
+                <Celda>{c.comprador?.nombre_completo ?? "—"}</Celda>
+                <Celda>{c.dias_atencion ?? "—"}</Celda>
+                <Celda>{c.activo ? <Etiqueta color="verde">Activa</Etiqueta> : <Etiqueta>Inactiva</Etiqueta>}</Celda>
+                {esAdmin && <Celda><BotonEstado id={c.id} activo={c.activo} accion={cambiarEstado} /></Celda>}
+              </tr>
+            ))}
+          </Tabla>
+        </div>
+        {esAdmin && (
+          <Tarjeta titulo="Nueva categoría">
+            <FormularioCatalogo accion={guardar} textoBoton="Crear categoría" limpiarAlGuardar>
+              <Campo etiqueta="Nombre" ayuda="Ejemplo: Tecnología, Servicios generales"><Entrada name="nombre" required maxLength={120} /></Campo>
+              <Campo etiqueta="Descripción"><Entrada name="descripcion" maxLength={500} /></Campo>
+              <Campo etiqueta="Comprador por defecto"><Selector name="comprador_defecto_id" defaultValue="">{opciones}</Selector></Campo>
+              <Campo etiqueta="Días de atención esperados"><Entrada name="dias_atencion" type="number" min={1} max={365} /></Campo>
+            </FormularioCatalogo>
+          </Tarjeta>
+        )}
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,41 @@
+import Link from "next/link";
+import { exigirSesion } from "@/lib/auth";
+import { menuPara, NOMBRE_ROL } from "@/lib/roles";
+import { cerrarSesion } from "@/app/login/acciones";
+import { MenuLateral } from "@/components/MenuLateral";
+
+export default async function LayoutApp({ children }: LayoutProps<"/">) {
+  const sesion = await exigirSesion();
+  const menu = menuPara(sesion.roles).map(({ href, etiqueta }) => ({ href, etiqueta }));
+
+  return (
+    <div className="flex min-h-screen">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white md:flex">
+        <div className="border-b border-slate-200 px-5 py-4">
+          <Link href="/" className="block">
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-blue-700">Grupo Consenso</p>
+            <p className="text-sm font-bold text-slate-900">Procurement Control Center</p>
+          </Link>
+        </div>
+        <MenuLateral items={menu} />
+        <div className="border-t border-slate-200 px-5 py-4 text-sm">
+          <p className="font-medium text-slate-900">{sesion.perfil.nombre_completo}</p>
+          <p className="text-xs text-slate-500">{sesion.roles.map((r) => NOMBRE_ROL[r]).join(" · ") || "Sin rol asignado"}</p>
+          <form action={cerrarSesion} className="mt-3">
+            <button className="text-sm text-slate-600 hover:text-slate-900 hover:underline">Cerrar sesión</button>
+          </form>
+        </div>
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden">
+          <span className="text-sm font-bold">Procurement Control Center</span>
+          <form action={cerrarSesion}><button className="text-sm text-slate-600">Salir</button></form>
+        </header>
+        <nav className="flex gap-3 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 text-sm md:hidden">
+          {menu.map((i) => <Link key={i.href} href={i.href} className="whitespace-nowrap text-slate-700">{i.etiqueta}</Link>)}
+        </nav>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 md:px-8">{children}</main>
+      </div>
+    </div>
+  );
+}
