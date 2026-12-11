@@ -2,6 +2,7 @@ export const ESTADOS_SOLICITUD = {
   BORRADOR: { etiqueta: "Borrador", color: "gris" },
   EN_APROBACION: { etiqueta: "En aprobación", color: "azul" },
   APROBADA: { etiqueta: "Aprobada", color: "verde" },
+  EN_GESTION: { etiqueta: "En gestión de compra", color: "azul" },
   RECHAZADA: { etiqueta: "Rechazada", color: "rojo" },
   ANULADA: { etiqueta: "Anulada", color: "rojo" },
 } as const;
@@ -30,6 +31,10 @@ export const ACCIONES_HISTORIAL: Record<string, string> = {
   RECHAZAR: "Rechazada",
   DEVOLVER: "Devuelta para corregir",
   ANULAR: "Anulada",
+  ASIGNAR: "Comprador asignado",
+  REASIGNAR: "Comprador reasignado",
+  EMITIR: "Orden de compra emitida",
+  ENVIAR_APROBACION: "Enviada a aprobación de Jefatura (excede lo aprobado)",
 };
 
 export function accionHistorial(accion: string) {

@@ -8,19 +8,25 @@ import { crearClienteServidor } from "@/lib/supabase/server";
 export default async function LayoutApp({ children }: LayoutProps<"/">) {
   const sesion = await exigirSesion();
   const supabase = await crearClienteServidor();
-  const [{ count: noLeidas }, { data: pendientes }] = await Promise.all([
+  const esJefatura = sesion.roles.includes("JEFATURA");
+  const esComprador = sesion.roles.includes("COMPRADOR");
+  const [{ count: noLeidas }, { data: pendientes }, { count: porAsignar }, { count: asignadas }, { data: ocPorAprobar }] = await Promise.all([
     supabase.from("notificaciones").select("id", { count: "exact", head: true }).eq("leida", false),
     supabase.rpc("mis_aprobaciones_pendientes"),
+    esJefatura ? supabase.from("solicitudes").select("id", { count: "exact", head: true }).eq("estado", "APROBADA") : Promise.resolve({ count: 0 }),
+    esComprador ? supabase.from("solicitudes").select("id", { count: "exact", head: true }).eq("estado", "EN_GESTION").eq("comprador_id", sesion.usuarioId) : Promise.resolve({ count: 0 }),
+    esJefatura ? supabase.rpc("mis_oc_por_aprobar") : Promise.resolve({ data: [] }),
   ]);
   const contadores: Record<string, number> = {
     "/notificaciones": noLeidas ?? 0,
     "/aprobaciones": (pendientes ?? []).length,
+    "/compras": (porAsignar ?? 0) + (asignadas ?? 0) + (ocPorAprobar ?? []).length,
   };
   const menu = menuPara(sesion.roles).map(({ href, etiqueta }) => ({ href, etiqueta, contador: contadores[href] ?? 0 }));
 
   return (
     <div className="flex min-h-screen">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white md:flex">
+      <aside className="hidden print:!hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white md:flex">
         <div className="border-b border-slate-200 px-5 py-4">
           <Link href="/" className="block">
             <p className="text-[11px] font-semibold uppercase tracking-widest text-blue-700">Grupo Consenso</p>
@@ -37,11 +43,11 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden">
+        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden print:hidden">
           <span className="text-sm font-bold">Procurement Control Center</span>
           <form action={cerrarSesion}><button className="text-sm text-slate-600">Salir</button></form>
         </header>
-        <nav className="flex gap-3 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 text-sm md:hidden">
+        <nav className="flex gap-3 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 text-sm md:hidden print:hidden">
           {menu.map((i) => <Link key={i.href} href={i.href} className="whitespace-nowrap text-slate-700">{i.etiqueta}</Link>)}
         </nav>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 md:px-8">{children}</main>

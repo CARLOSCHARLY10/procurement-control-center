@@ -10,6 +10,8 @@ import { Encabezado } from "@/components/Encabezado";
 import { EstadoSolicitud } from "@/components/EstadoSolicitud";
 import { Aviso, Celda, Etiqueta, Tabla, Tarjeta } from "@/components/ui";
 import { Anular, Decidir, Duplicar, Enviar } from "./AccionesSolicitud";
+import { GestionCompra } from "./GestionCompra";
+import { Adjuntos } from "@/components/Adjuntos";
 
 export const metadata: Metadata = { title: "Ficha de solicitud" };
 
@@ -48,7 +50,10 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
   const puedoDecidir = ((pendientes ?? []) as { solicitud_id: string }[]).some((p) => p.solicitud_id === id);
   const puedoAnular =
     (esSolicitante && ["BORRADOR", "EN_APROBACION"].includes(s.estado)) ||
-    (tieneAlguno(sesion, ["JEFATURA"]) && ["BORRADOR", "EN_APROBACION", "APROBADA"].includes(s.estado));
+    (tieneAlguno(sesion, ["JEFATURA"]) && ["BORRADOR", "EN_APROBACION", "APROBADA", "EN_GESTION"].includes(s.estado));
+  const puedeAdjuntar =
+    (esSolicitante && s.estado === "BORRADOR") ||
+    (s.comprador_id === sesion.usuarioId && s.estado === "EN_GESTION" && tieneAlguno(sesion, ["COMPRADOR"]));
 
   // Nombres de quienes actuaron en el historial (perfiles visibles para usuarios activos)
   const ids = [...new Set((historial ?? []).map((h) => h.usuario_id).filter(Boolean))] as string[];
@@ -95,6 +100,12 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
               ))}
             </Tabla>
           </Tarjeta>
+
+          <Tarjeta titulo="Documentos adjuntos">
+            <Adjuntos entidad="SOLICITUD" registroId={id} pagina={`/solicitudes/${id}`} usuarioId={sesion.usuarioId} puedeAdjuntar={puedeAdjuntar} />
+          </Tarjeta>
+
+          <GestionCompra s={s} sesion={sesion} />
 
           <Tarjeta titulo="Historial">
             {historial?.length ? (

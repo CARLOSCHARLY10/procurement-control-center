@@ -12,14 +12,27 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const supabase = await crearClienteServidor();
   const contar = (estado: string) =>
     supabase.from("solicitudes").select("id", { count: "exact", head: true }).eq("solicitante_id", sesion.usuarioId).eq("estado", estado);
-  const [borradores, enAprobacion, aprobadas, { data: pendientes }] = await Promise.all([
+  const esJefatura = sesion.roles.includes("JEFATURA");
+  const esComprador = sesion.roles.includes("COMPRADOR");
+  const pideCompras = sesion.roles.some((r) => ["SOLICITANTE", "JEFATURA", "APROBADOR"].includes(r));
+  const [borradores, enAprobacion, aprobadas, { data: pendientes }, porAsignar, asignadas, { data: ocPorAprobar }] = await Promise.all([
     contar("BORRADOR"), contar("EN_APROBACION"), contar("APROBADA"), supabase.rpc("mis_aprobaciones_pendientes"),
+    esJefatura ? supabase.from("solicitudes").select("id", { count: "exact", head: true }).eq("estado", "APROBADA") : Promise.resolve({ count: 0 }),
+    esComprador ? supabase.from("solicitudes").select("id", { count: "exact", head: true }).eq("estado", "EN_GESTION").eq("comprador_id", sesion.usuarioId) : Promise.resolve({ count: 0 }),
+    esJefatura ? supabase.rpc("mis_oc_por_aprobar") : Promise.resolve({ data: [] }),
   ]);
   const indicadores = [
-    { etiqueta: "Mis borradores", valor: borradores.count ?? 0, href: "/solicitudes?vista=mias&estado=BORRADOR" },
-    { etiqueta: "Mis solicitudes en aprobación", valor: enAprobacion.count ?? 0, href: "/solicitudes?vista=mias&estado=EN_APROBACION" },
-    { etiqueta: "Mis solicitudes aprobadas", valor: aprobadas.count ?? 0, href: "/solicitudes?vista=mias&estado=APROBADA" },
-    { etiqueta: "Por aprobar", valor: (pendientes ?? []).length, href: "/aprobaciones" },
+    ...(pideCompras ? [
+      { etiqueta: "Mis borradores", valor: borradores.count ?? 0, href: "/solicitudes?vista=mias&estado=BORRADOR" },
+      { etiqueta: "Mis solicitudes en aprobación", valor: enAprobacion.count ?? 0, href: "/solicitudes?vista=mias&estado=EN_APROBACION" },
+      { etiqueta: "Mis solicitudes aprobadas", valor: aprobadas.count ?? 0, href: "/solicitudes?vista=mias&estado=APROBADA" },
+    ] : []),
+    ...(sesion.roles.some((r) => ["APROBADOR", "JEFATURA"].includes(r)) ? [{ etiqueta: "Por aprobar", valor: (pendientes ?? []).length, href: "/aprobaciones" }] : []),
+    ...(esJefatura ? [
+      { etiqueta: "Solicitudes por asignar comprador", valor: porAsignar.count ?? 0, href: "/compras" },
+      { etiqueta: "OC por aprobar", valor: (ocPorAprobar ?? []).length, href: "/compras" },
+    ] : []),
+    ...(esComprador ? [{ etiqueta: "Mis solicitudes asignadas", valor: asignadas.count ?? 0, href: "/compras" }] : []),
   ];
 
   return (

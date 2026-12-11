@@ -47,6 +47,17 @@ Plataforma web para gestionar solicitudes de compra, órdenes de compra, aprobac
 - Historial de estados inalterable y **notificaciones** en la aplicación; al aprobarse, la Jefatura recibe aviso para asignar comprador.
 - El solicitante solo ve sus solicitudes; el aprobador ve las de su área enviadas a aprobación; Jefatura y Auditor ven todas.
 
+## Qué incluye la Fase 3
+
+- **Asignación de comprador**: la Jefatura asigna (o reasigna) un comprador a cada solicitud aprobada; se sugiere el comprador por defecto de la categoría. La solicitud pasa a *En gestión de compra*. El comprador no puede ser quien pidió la compra.
+- **Proveedores**: registro con RUC (13 dígitos), cédula, pasaporte o proveedor del exterior; activar/desactivar. Lo gestionan Compradores y Jefatura; el Auditor consulta.
+- **Cotizaciones** por solicitud y proveedor (monto, validez, plazo, condiciones de pago), con documento adjunto. Solo las ven el comprador asignado, la Jefatura y el Auditor.
+- **Órdenes de compra** con código único `OC-AAAA-NNNNNN` al emitirse, líneas copiadas de la solicitud y cotización de respaldo. Una solicitud puede tener varias OC.
+- Si el total de las OC **supera el monto aprobado**, la OC pasa a aprobación de la Jefatura (que no puede ser el comprador ni el solicitante).
+- **Adjuntos protegidos** en un almacenamiento privado: solo se suben a rutas reservadas para el usuario con permiso, se descargan con enlaces de 60 segundos, nunca se borran (se retiran) y cada descarga queda en auditoría. Máximo 10 MB; PDF, imagen, Word, Excel o texto.
+- El Administrador ya no ve información de compras (separación de funciones).
+- Campos `referencia_externa` reservados para una futura integración autorizada con SAP/Ariba (ningún usuario puede escribirlos).
+
 ## Estructura
 
 ```
@@ -88,7 +99,7 @@ Los correos locales se ven en http://127.0.0.1:54324 (Mailpit).
 ## Pruebas
 
 ```bash
-npx supabase test db   # 82 pruebas de seguridad de la base de datos (RLS, roles, auditoría, solicitudes y aprobaciones)
+npx supabase test db   # 139 pruebas de seguridad de la base de datos (RLS, roles, auditoría, solicitudes, aprobaciones, compras y adjuntos)
 npm run lint
 npm run build
 ```

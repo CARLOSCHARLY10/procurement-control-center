@@ -1,0 +1,55 @@
+"use client";
+import { useActionState, useEffect, useRef } from "react";
+import { asignarComprador, guardarCotizacion } from "@/app/(app)/compras/acciones";
+import { Aviso, Campo, Entrada, Selector } from "@/components/ui";
+import { BotonEnvio } from "@/components/BotonEnvio";
+
+type Opcion = { id: string; nombre: string };
+
+export function AsignarComprador({ id, compradores, actual }: { id: string; compradores: Opcion[]; actual: string }) {
+  const [estado, accion] = useActionState(asignarComprador, null);
+  return (
+    <form action={accion} className="space-y-3">
+      {estado?.mensaje && <Aviso tipo={estado.ok ? "exito" : "error"}>{estado.mensaje}</Aviso>}
+      <input type="hidden" name="id" value={id} />
+      <Campo etiqueta="Comprador">
+        <Selector name="comprador_id" defaultValue={actual} required>
+          <option value="" disabled>Seleccione…</option>
+          {compradores.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+        </Selector>
+      </Campo>
+      {!compradores.length && <p className="text-xs text-slate-500">No hay usuarios activos con rol Comprador.</p>}
+      <BotonEnvio textoEnviando="Asignando…">{actual ? "Reasignar comprador" : "Asignar comprador"}</BotonEnvio>
+    </form>
+  );
+}
+
+export function NuevaCotizacion({ solicitudId, proveedores, hoy }: { solicitudId: string; proveedores: Opcion[]; hoy: string }) {
+  const [estado, accion] = useActionState(guardarCotizacion, null);
+  const ref = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (estado?.ok) ref.current?.reset(); }, [estado]);
+  return (
+    <form ref={ref} action={accion} className="space-y-3">
+      {estado?.mensaje && <Aviso tipo={estado.ok ? "exito" : "error"}>{estado.mensaje}</Aviso>}
+      <input type="hidden" name="solicitud_id" value={solicitudId} />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="sm:col-span-2">
+          <Campo etiqueta="Proveedor">
+            <Selector name="proveedor_id" defaultValue="" required>
+              <option value="" disabled>Seleccione…</option>
+              {proveedores.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+            </Selector>
+          </Campo>
+        </div>
+        <Campo etiqueta="N.º de cotización del proveedor"><Entrada name="numero_proveedor" maxLength={60} /></Campo>
+        <Campo etiqueta="Monto total (USD)"><Entrada name="monto" type="number" min="0.01" step="0.01" required /></Campo>
+        <Campo etiqueta="Fecha"><Entrada name="fecha" type="date" defaultValue={hoy} required /></Campo>
+        <Campo etiqueta="Válida hasta"><Entrada name="validez_hasta" type="date" /></Campo>
+        <Campo etiqueta="Plazo de entrega (días)"><Entrada name="plazo_entrega_dias" type="number" min="0" max="3650" /></Campo>
+        <Campo etiqueta="Condiciones de pago"><Entrada name="condiciones_pago" maxLength={200} placeholder="Ej.: 30 días" /></Campo>
+        <Campo etiqueta="Observaciones"><Entrada name="observaciones" maxLength={2000} /></Campo>
+      </div>
+      <BotonEnvio>Registrar cotización</BotonEnvio>
+    </form>
+  );
+}
