@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { exigirRol } from "@/lib/auth";
 import { ROLES } from "@/lib/roles";
@@ -27,6 +28,7 @@ export async function invitarUsuario(_: EstadoFormulario, formData: FormData): P
   // La llave secreta solo se usa aquí, después de verificar que quien invita es administrador.
   const { data: invitado, error } = await crearClienteAdminAuth().inviteUserByEmail(email, {
     data: { nombre_completo, cargo: cargo ?? "", area_id: area_id ?? "" },
+    redirectTo: `${await origen()}/login`,
   });
   if (error || !invitado.user) {
     if (error?.code === "email_exists" || error?.status === 422) return { mensaje: "Ya existe un usuario con ese correo." };
@@ -109,4 +111,10 @@ export async function revocarRol(formData: FormData) {
   const supabase = await crearClienteServidor();
   await supabase.from("usuario_roles").update({ activo: false }).eq("id", datos.data.id);
   revalidatePath(`/admin/usuarios/${datos.data.usuario_id}`);
+}
+
+/** URL pública de la aplicación (debe estar en "Redirect URLs" de Supabase). */
+async function origen() {
+  const h = await headers();
+  return process.env.NEXT_PUBLIC_SITE_URL || h.get("origin") || `https://${h.get("host")}`;
 }

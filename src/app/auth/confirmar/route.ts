@@ -10,6 +10,15 @@ export async function GET(request: NextRequest) {
   const tokenHash = searchParams.get("token_hash");
   const tipo = searchParams.get("type") as EmailOtpType | null;
   const destino = "/cuenta/definir-clave";
+  const code = searchParams.get("code");
+
+  // Enlace de recuperación con el flujo PKCE (plantilla estándar de Supabase)
+  if (code) {
+    const supabase = await crearClienteServidor();
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (!error) return NextResponse.redirect(new URL(destino, request.url));
+    return NextResponse.redirect(new URL("/login?error=enlace", request.url));
+  }
 
   if (tokenHash && tipo && TIPOS_PERMITIDOS.includes(tipo)) {
     const supabase = await crearClienteServidor();

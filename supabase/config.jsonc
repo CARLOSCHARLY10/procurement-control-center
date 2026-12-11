@@ -282,16 +282,12 @@
       //   "sender_name": "Admin"
       // },
 
-      "template": {
-        "invite": {
-          "subject": "Invitación al Procurement Control Center",
-          "content_path": "./supabase/templates/invite.html"
-        },
-        "recovery": {
-          "subject": "Restablecer su contraseña - Procurement Control Center",
-          "content_path": "./supabase/templates/recovery.html"
-        }
-      },
+      // Plantillas en español (opcionales). En Supabase alojado solo se pueden editar con un SMTP propio.
+      // La aplicación acepta tanto estas plantillas como las estándar de Supabase.
+      // "template": {
+      //   "invite": { "subject": "Invitación al Procurement Control Center", "content_path": "./supabase/templates/invite.html" },
+      //   "recovery": { "subject": "Restablecer su contraseña", "content_path": "./supabase/templates/recovery.html" }
+      // },
 
       // Uncomment to customize notification email template
       // "notification": {

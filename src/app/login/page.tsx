@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { PantallaAcceso } from "@/components/PantallaAcceso";
 import { Aviso } from "@/components/ui";
 import { FormularioLogin } from "./FormularioLogin";
+import { ProcesarEnlace } from "./ProcesarEnlace";
 
 export const metadata: Metadata = { title: "Ingresar" };
 
@@ -18,6 +19,7 @@ export default async function PaginaLogin({ searchParams }: PageProps<"/login">)
   return (
     <PantallaAcceso titulo="Ingrese con su usuario personal">
       <div className="space-y-4">
+        <ProcesarEnlace />
         {msj && <Aviso tipo="error">{msj}</Aviso>}
         {ok_ && <Aviso tipo="exito">{ok_}</Aviso>}
         <FormularioLogin next={typeof next === "string" ? next : undefined} />
