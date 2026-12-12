@@ -65,6 +65,12 @@ Plataforma web para gestionar solicitudes de compra, órdenes de compra, aprobac
 - **Cierre**: la OC se cierra cuando está recibida (o con saldo pendiente indicando el motivo); la solicitud se cierra cuando todas sus OC están cerradas o anuladas.
 - Una OC con recepciones ya no se puede anular. Recepciones y seguimiento son inalterables.
 
+## Qué incluye la Fase 5
+
+- **Tablero de indicadores** (Jefatura, Auditor y Comprador) con filtro de periodo: situación actual (por asignar, en gestión, pendientes y atrasadas), monto aprobado vs. comprometido en OC, entregas a tiempo, recepciones no conformes, tiempos promedio de cada etapa y gráficos por mes, área, categoría, proveedor y comprador.
+- Los indicadores se calculan **con los permisos de quien consulta**: Jefatura y Auditor ven toda la empresa; el comprador, solo lo suyo; el Administrador, nada de compras.
+- **Reportes para Excel** (CSV con `;` y decimales con coma): solicitudes, órdenes de compra, líneas de OC, recepciones y proveedores. Cada descarga queda en auditoría y las celdas se protegen contra fórmulas maliciosas.
+
 ## Estructura
 
 ```
@@ -106,7 +112,7 @@ Los correos locales se ven en http://127.0.0.1:54324 (Mailpit).
 ## Pruebas
 
 ```bash
-npx supabase test db   # 180 pruebas de seguridad de la base de datos (RLS, roles, auditoría, solicitudes, aprobaciones, compras, adjuntos y recepción)
+npx supabase test db   # 195 pruebas de seguridad de la base de datos (RLS, roles, auditoría, solicitudes, aprobaciones, compras, adjuntos y recepción)
 npm run lint
 npm run build
 ```

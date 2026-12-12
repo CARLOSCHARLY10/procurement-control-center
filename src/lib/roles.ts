@@ -29,6 +29,7 @@ export const MENU: ItemMenu[] = [
   { href: "/recepciones", etiqueta: "Recepciones", roles: ["SOLICITANTE", "APROBADOR"] },
   { href: "/seguimiento", etiqueta: "Seguimiento de entregas", roles: ["JEFATURA", "COMPRADOR", "AUDITOR"] },
   { href: "/proveedores", etiqueta: "Proveedores", roles: ["JEFATURA", "COMPRADOR", "AUDITOR"] },
+  { href: "/indicadores", etiqueta: "Indicadores y reportes", roles: ["JEFATURA", "COMPRADOR", "AUDITOR"] },
   { href: "/notificaciones", etiqueta: "Notificaciones", roles: "todos" },
   { href: "/admin/usuarios", etiqueta: "Usuarios y roles", roles: ["ADMIN", "JEFATURA", "AUDITOR"] },
   { href: "/admin/areas", etiqueta: "Áreas", roles: "todos" },
