@@ -16,7 +16,7 @@ type Fila = {
 };
 
 export default async function ListaOC({ searchParams }: PageProps<"/ordenes">) {
-  await exigirRol(["JEFATURA", "COMPRADOR", "AUDITOR", "SOLICITANTE"]);
+  await exigirRol(["JEFATURA", "COMPRADOR", "AUDITOR", "SOLICITANTE", "APROBADOR"]);
   const { estado } = await searchParams;
   const supabase = await crearClienteServidor();
   // RLS limita qué órdenes ve cada usuario

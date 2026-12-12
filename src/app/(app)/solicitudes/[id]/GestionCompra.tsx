@@ -2,11 +2,11 @@ import Link from "next/link";
 import { tieneAlguno, type Sesion } from "@/lib/auth";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { dinero, hoyEcuador } from "@/lib/solicitudes";
-import { ESTADOS_OC, type EstadoOC } from "@/lib/compras";
+import { ESTADOS_COMPROMETIDOS, ESTADOS_OC, type EstadoOC } from "@/lib/compras";
 import { Celda, Etiqueta, Tabla, Tarjeta } from "@/components/ui";
 import { Adjuntos } from "@/components/Adjuntos";
 import { descartarCotizacion } from "@/app/(app)/compras/acciones";
-import { AsignarComprador, NuevaCotizacion } from "./FormulariosCompra";
+import { AsignarComprador, CerrarSolicitud, NuevaCotizacion } from "./FormulariosCompra";
 
 type Solicitud = { id: string; estado: string; comprador_id: string | null; solicitante_id: string; monto_estimado: number; moneda: string; categoria_id: string };
 type Cotizacion = {
@@ -41,7 +41,9 @@ export async function GestionCompra({ s, sesion }: { s: Solicitud; sesion: Sesio
   const sugerido = (categoria as { comprador_defecto_id: string | null } | null)?.comprador_defecto_id ?? "";
   const cots = (cotizaciones ?? []) as unknown as Cotizacion[];
   const ocs = (ordenes ?? []) as unknown as { id: string; codigo: string | null; estado: EstadoOC; monto_total: number; moneda: string; proveedor: { razon_social: string } | null }[];
-  const comprometido = ocs.filter((o) => o.estado === "EMITIDA" || o.estado === "EN_APROBACION").reduce((t, o) => t + Number(o.monto_total), 0);
+  const puedeCerrar = s.estado === "EN_GESTION" && (esComprador || esJefatura)
+    && ocs.length > 0 && ocs.every((o) => o.estado === "CERRADA" || o.estado === "ANULADA") && ocs.some((o) => o.estado === "CERRADA");
+  const comprometido = ocs.filter((o) => ESTADOS_COMPROMETIDOS.includes(o.estado)).reduce((t, o) => t + Number(o.monto_total), 0);
 
   return (
     <>
@@ -128,6 +130,7 @@ export async function GestionCompra({ s, sesion }: { s: Solicitud; sesion: Sesio
           </p>
         </Tarjeta>
       )}
+      {puedeCerrar && <Tarjeta titulo="Cerrar solicitud"><CerrarSolicitud id={s.id} /></Tarjeta>}
     </>
   );
 }

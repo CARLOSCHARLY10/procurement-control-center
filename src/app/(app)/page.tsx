@@ -21,6 +21,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
     esComprador ? supabase.from("solicitudes").select("id", { count: "exact", head: true }).eq("estado", "EN_GESTION").eq("comprador_id", sesion.usuarioId) : Promise.resolve({ count: 0 }),
     esJefatura ? supabase.rpc("mis_oc_por_aprobar") : Promise.resolve({ data: [] }),
   ]);
+  const recibe = sesion.roles.some((r) => r === "SOLICITANTE" || r === "APROBADOR");
+  const { data: porRecibir } = recibe ? await supabase.rpc("mis_recepciones_pendientes") : { data: [] };
   const indicadores = [
     ...(pideCompras ? [
       { etiqueta: "Mis borradores", valor: borradores.count ?? 0, href: "/solicitudes?vista=mias&estado=BORRADOR" },
@@ -33,6 +35,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       { etiqueta: "OC por aprobar", valor: (ocPorAprobar ?? []).length, href: "/compras" },
     ] : []),
     ...(esComprador ? [{ etiqueta: "Mis solicitudes asignadas", valor: asignadas.count ?? 0, href: "/compras" }] : []),
+    ...(recibe ? [{ etiqueta: "Pedidos por recibir", valor: (porRecibir ?? []).length, href: "/recepciones" }] : []),
   ];
 
   return (

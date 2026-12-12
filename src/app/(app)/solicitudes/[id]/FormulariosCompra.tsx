@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useEffect, useRef } from "react";
 import { asignarComprador, guardarCotizacion } from "@/app/(app)/compras/acciones";
+import { cerrarSolicitud } from "@/app/(app)/ordenes/acciones";
 import { Aviso, Campo, Entrada, Selector } from "@/components/ui";
 import { BotonEnvio } from "@/components/BotonEnvio";
 
@@ -50,6 +51,19 @@ export function NuevaCotizacion({ solicitudId, proveedores, hoy }: { solicitudId
         <Campo etiqueta="Observaciones"><Entrada name="observaciones" maxLength={2000} /></Campo>
       </div>
       <BotonEnvio>Registrar cotización</BotonEnvio>
+    </form>
+  );
+}
+
+export function CerrarSolicitud({ id }: { id: string }) {
+  const [estado, accion] = useActionState(cerrarSolicitud, null);
+  return (
+    <form action={accion} className="space-y-3">
+      {estado?.mensaje && <Aviso tipo="error">{estado.mensaje}</Aviso>}
+      <input type="hidden" name="id" value={id} />
+      <p className="text-sm text-slate-600">Todas las órdenes de compra están cerradas o anuladas. Cierre la solicitud para dar por completada la compra; se avisará al solicitante.</p>
+      <Campo etiqueta="Comentario (opcional)"><Entrada name="comentario" maxLength={2000} /></Campo>
+      <BotonEnvio textoEnviando="Cerrando…">Cerrar solicitud</BotonEnvio>
     </form>
   );
 }

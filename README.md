@@ -58,6 +58,13 @@ Plataforma web para gestionar solicitudes de compra, órdenes de compra, aprobac
 - El Administrador ya no ve información de compras (separación de funciones).
 - Campos `referencia_externa` reservados para una futura integración autorizada con SAP/Ariba (ningún usuario puede escribirlos).
 
+## Qué incluye la Fase 4
+
+- **Recepción por el área**: el solicitante o el Aprobador del área confirma lo recibido de cada OC (total o parcial), con código `REC-AAAA-NNNNNN`, observaciones por línea, marca de *no conforme* y guía de remisión adjunta. El comprador no puede confirmar recepciones (separación de funciones). Nunca se recibe más de lo pendiente.
+- **Seguimiento de entregas**: el comprador registra confirmación del proveedor, envío, retrasos (con nueva fecha) y notas; el solicitante recibe aviso. Tablero con órdenes pendientes y atrasadas.
+- **Cierre**: la OC se cierra cuando está recibida (o con saldo pendiente indicando el motivo); la solicitud se cierra cuando todas sus OC están cerradas o anuladas.
+- Una OC con recepciones ya no se puede anular. Recepciones y seguimiento son inalterables.
+
 ## Estructura
 
 ```
@@ -99,7 +106,7 @@ Los correos locales se ven en http://127.0.0.1:54324 (Mailpit).
 ## Pruebas
 
 ```bash
-npx supabase test db   # 139 pruebas de seguridad de la base de datos (RLS, roles, auditoría, solicitudes, aprobaciones, compras y adjuntos)
+npx supabase test db   # 180 pruebas de seguridad de la base de datos (RLS, roles, auditoría, solicitudes, aprobaciones, compras, adjuntos y recepción)
 npm run lint
 npm run build
 ```

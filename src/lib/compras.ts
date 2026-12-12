@@ -2,6 +2,9 @@ export const ESTADOS_OC = {
   BORRADOR: { etiqueta: "Borrador", color: "gris" },
   EN_APROBACION: { etiqueta: "En aprobación (excede lo aprobado)", color: "azul" },
   EMITIDA: { etiqueta: "Emitida", color: "verde" },
+  RECEPCION_PARCIAL: { etiqueta: "Recepción parcial", color: "azul" },
+  RECIBIDA: { etiqueta: "Recibida", color: "verde" },
+  CERRADA: { etiqueta: "Cerrada", color: "gris" },
   ANULADA: { etiqueta: "Anulada", color: "rojo" },
 } as const;
 export type EstadoOC = keyof typeof ESTADOS_OC;
@@ -20,7 +23,30 @@ export const ACCIONES_OC: Record<string, string> = {
   APROBAR: "Aprobada por Jefatura y emitida",
   DEVOLVER: "Devuelta al comprador para corregir",
   ANULAR: "Anulada",
+  RECEPCION_PARCIAL: "Recepción parcial",
+  RECEPCION_TOTAL: "Recibida completa",
+  CERRAR: "Cerrada",
+  CERRAR_CON_SALDO: "Cerrada con saldo pendiente",
 };
+
+/** Estados de OC que cuentan como compromiso de la solicitud. */
+export const ESTADOS_COMPROMETIDOS = ["EN_APROBACION", "EMITIDA", "RECEPCION_PARCIAL", "RECIBIDA", "CERRADA"];
+/** Estados de OC pendientes de entrega. */
+export const ESTADOS_POR_ENTREGAR = ["EMITIDA", "RECEPCION_PARCIAL"];
+
+export const TIPOS_SEGUIMIENTO = {
+  CONFIRMADA_PROVEEDOR: "Proveedor confirmó la orden",
+  EN_TRANSITO: "Pedido en camino",
+  RETRASO: "Retraso (nueva fecha)",
+  NOTA: "Nota interna",
+} as const;
+export type TipoSeguimiento = keyof typeof TIPOS_SEGUIMIENTO;
+
+/** Días de atraso respecto de la fecha de entrega (0 si no está atrasada). */
+export function diasAtraso(fechaEntrega: string | null, hoy: string) {
+  if (!fechaEntrega || fechaEntrega >= hoy) return 0;
+  return Math.round((Date.parse(hoy) - Date.parse(fechaEntrega)) / 864e5);
+}
 
 /** Tipos de archivo permitidos (deben coincidir con el bucket y la base de datos). */
 export const TIPOS_ARCHIVO: Record<string, string> = {
@@ -36,7 +62,7 @@ export const TIPOS_ARCHIVO: Record<string, string> = {
   "text/csv": "CSV",
 };
 export const TAMANO_MAXIMO = 10 * 1024 * 1024;
-export const ENTIDADES_ADJUNTO = ["SOLICITUD", "COTIZACION", "OC"] as const;
+export const ENTIDADES_ADJUNTO = ["SOLICITUD", "COTIZACION", "OC", "RECEPCION"] as const;
 export type EntidadAdjunto = (typeof ENTIDADES_ADJUNTO)[number];
 
 export function tamanoLegible(bytes: number) {

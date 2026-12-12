@@ -4,23 +4,35 @@ import { menuPara, NOMBRE_ROL } from "@/lib/roles";
 import { cerrarSesion } from "@/app/login/acciones";
 import { MenuLateral } from "@/components/MenuLateral";
 import { crearClienteServidor } from "@/lib/supabase/server";
+import { hoyEcuador } from "@/lib/solicitudes";
 
 export default async function LayoutApp({ children }: LayoutProps<"/">) {
   const sesion = await exigirSesion();
   const supabase = await crearClienteServidor();
   const esJefatura = sesion.roles.includes("JEFATURA");
   const esComprador = sesion.roles.includes("COMPRADOR");
-  const [{ count: noLeidas }, { data: pendientes }, { count: porAsignar }, { count: asignadas }, { data: ocPorAprobar }] = await Promise.all([
+  const recibe = sesion.roles.some((r) => r === "SOLICITANTE" || r === "APROBADOR");
+  const hoy = hoyEcuador();
+  const [{ count: noLeidas }, { data: pendientes }, { count: porAsignar }, { count: asignadas }, { data: ocPorAprobar }, { data: porRecibir }, { count: atrasadas }] = await Promise.all([
     supabase.from("notificaciones").select("id", { count: "exact", head: true }).eq("leida", false),
     supabase.rpc("mis_aprobaciones_pendientes"),
     esJefatura ? supabase.from("solicitudes").select("id", { count: "exact", head: true }).eq("estado", "APROBADA") : Promise.resolve({ count: 0 }),
     esComprador ? supabase.from("solicitudes").select("id", { count: "exact", head: true }).eq("estado", "EN_GESTION").eq("comprador_id", sesion.usuarioId) : Promise.resolve({ count: 0 }),
     esJefatura ? supabase.rpc("mis_oc_por_aprobar") : Promise.resolve({ data: [] }),
+    recibe ? supabase.rpc("mis_recepciones_pendientes") : Promise.resolve({ data: [] }),
+    esJefatura || esComprador
+      ? (() => {
+          const q = supabase.from("ordenes_compra").select("id", { count: "exact", head: true }).in("estado", ["EMITIDA", "RECEPCION_PARCIAL"]).lt("fecha_entrega", hoy);
+          return esJefatura ? q : q.eq("comprador_id", sesion.usuarioId);
+        })()
+      : Promise.resolve({ count: 0 }),
   ]);
   const contadores: Record<string, number> = {
     "/notificaciones": noLeidas ?? 0,
     "/aprobaciones": (pendientes ?? []).length,
     "/compras": (porAsignar ?? 0) + (asignadas ?? 0) + (ocPorAprobar ?? []).length,
+    "/recepciones": (porRecibir ?? []).length,
+    "/seguimiento": atrasadas ?? 0,
   };
   const menu = menuPara(sesion.roles).map(({ href, etiqueta }) => ({ href, etiqueta, contador: contadores[href] ?? 0 }));
 

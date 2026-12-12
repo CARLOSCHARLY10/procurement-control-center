@@ -21,6 +21,7 @@ const CONFIRMACIONES = {
   APROBAR: "Su aprobación quedó registrada.",
   RECHAZAR: "La solicitud fue rechazada y se avisó al solicitante.",
   DEVOLVER: "La solicitud fue devuelta al solicitante para que la corrija.",
+  CERRAR: "La solicitud quedó cerrada: compra completada. Se avisó al solicitante.",
   DUPLICAR: "Se creó este borrador nuevo copiando la solicitud anterior. Revise los datos (sobre todo la fecha requerida) y envíelo cuando esté listo.",
 } as const;
 

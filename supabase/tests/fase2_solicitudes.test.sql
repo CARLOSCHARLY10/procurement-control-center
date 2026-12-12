@@ -65,7 +65,7 @@ select throws_ok($$
   '42501', null, 'No se puede crear una solicitud ya aprobada');
 select throws_like($$
   insert into public.solicitudes (centro_costo_id, categoria_id, titulo, descripcion, fecha_requerida)
-  values ('21000000-0000-0000-0000-00000000000a', '22000000-0000-0000-0000-000000000001', 'Pasada', 'Fecha', current_date - 1)$$,
+  values ('21000000-0000-0000-0000-00000000000a', '22000000-0000-0000-0000-000000000001', 'Pasada', 'Fecha', (now() at time zone 'America/Guayaquil')::date - 1)$$,
   '%anterior a hoy%', 'La fecha requerida no puede ser pasada');
 select lives_ok($$
   insert into public.solicitud_lineas (solicitud_id, descripcion, cantidad, unidad, precio_estimado) values

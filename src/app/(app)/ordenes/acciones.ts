@@ -106,3 +106,83 @@ export async function anularOC(_: EstadoFormulario, formData: FormData): Promise
   revalidatePath("/ordenes");
   redirect(`/ordenes/${datos.data.id}?hecho=ANULADA`);
 }
+
+const esquemaRecepcion = z.object({
+  oc_id: id,
+  fecha_recepcion: z.iso.date("Indique la fecha de recepción"),
+  conforme: z.enum(["si", "no"]),
+  observaciones: z.string().trim().max(2000).optional(),
+  lineas: z
+    .string()
+    .transform((t, ctx) => {
+      try { return JSON.parse(t); } catch { ctx.addIssue({ code: "custom", message: "Cantidades no válidas" }); return z.NEVER; }
+    })
+    .pipe(z.array(z.object({
+      oc_linea_id: z.uuid(),
+      cantidad: z.coerce.number().min(0, "Las cantidades no pueden ser negativas").max(1e9),
+      observacion: z.string().trim().max(500).optional(),
+    })).max(200)),
+});
+
+/** El área solicitante confirma lo recibido (total o parcial). */
+export async function registrarRecepcion(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  await exigirRol(["SOLICITANTE", "APROBADOR", "JEFATURA"]);
+  const datos = esquemaRecepcion.safeParse(Object.fromEntries(formData));
+  if (!datos.success) return { mensaje: datos.error.issues[0].message };
+  const lineas = datos.data.lineas.filter((l) => l.cantidad > 0);
+  if (!lineas.length) return { mensaje: "Indique al menos una cantidad recibida." };
+  const supabase = await crearClienteServidor();
+  const { data: estado, error } = await supabase.rpc("oc_registrar_recepcion", {
+    p_oc: datos.data.oc_id,
+    p_fecha: datos.data.fecha_recepcion,
+    p_conforme: datos.data.conforme === "si",
+    p_observaciones: datos.data.observaciones ?? null,
+    p_lineas: lineas,
+  });
+  if (error) return { mensaje: mensajeError(error) };
+  revalidatePath("/recepciones");
+  revalidatePath("/ordenes");
+  redirect(`/ordenes/${datos.data.oc_id}?hecho=${estado === "RECIBIDA" ? "RECIBIDA" : "RECEPCION_PARCIAL"}`);
+}
+
+export async function registrarSeguimiento(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  await exigirRol(["COMPRADOR", "JEFATURA"]);
+  const datos = z.object({
+    oc_id: id,
+    tipo: z.enum(["CONFIRMADA_PROVEEDOR", "EN_TRANSITO", "RETRASO", "NOTA"]),
+    comentario: z.string().trim().min(3, "Escriba un comentario").max(2000),
+    fecha_entrega_nueva: z.union([z.literal("").transform(() => null), z.iso.date()]),
+  }).safeParse(Object.fromEntries(formData));
+  if (!datos.success) return { mensaje: datos.error.issues[0].message };
+  if (datos.data.tipo === "RETRASO" && !datos.data.fecha_entrega_nueva) return { mensaje: "Indique la nueva fecha de entrega." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("oc_registrar_seguimiento", {
+    p_oc: datos.data.oc_id, p_tipo: datos.data.tipo, p_comentario: datos.data.comentario, p_fecha_nueva: datos.data.fecha_entrega_nueva,
+  });
+  if (error) return { mensaje: mensajeError(error) };
+  revalidatePath(`/ordenes/${datos.data.oc_id}`);
+  revalidatePath("/seguimiento");
+  return { ok: true, mensaje: "Seguimiento registrado." };
+}
+
+export async function cerrarOC(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  await exigirRol(["COMPRADOR", "JEFATURA"]);
+  const datos = z.object({ id, comentario: z.string().trim().max(2000).optional() }).safeParse(Object.fromEntries(formData));
+  if (!datos.success) return { mensaje: "Solicitud no válida." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("oc_cerrar", { p_oc: datos.data.id, p_comentario: datos.data.comentario || null });
+  if (error) return { mensaje: mensajeError(error) };
+  revalidatePath("/ordenes");
+  redirect(`/ordenes/${datos.data.id}?hecho=CERRADA`);
+}
+
+export async function cerrarSolicitud(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  await exigirRol(["COMPRADOR", "JEFATURA"]);
+  const datos = z.object({ id, comentario: z.string().trim().max(2000).optional() }).safeParse(Object.fromEntries(formData));
+  if (!datos.success) return { mensaje: "Solicitud no válida." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("solicitud_cerrar", { p_id: datos.data.id, p_comentario: datos.data.comentario || null });
+  if (error) return { mensaje: mensajeError(error) };
+  revalidatePath("/compras");
+  redirect(`/solicitudes/${datos.data.id}?hecho=CERRAR`);
+}
