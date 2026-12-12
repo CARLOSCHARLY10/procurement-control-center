@@ -18,7 +18,7 @@ Plataforma web para gestionar solicitudes de compra, órdenes de compra, aprobac
 
 - Inicio de sesión con usuario personal; alta **solo por invitación** (no hay registro libre).
 - Definición y recuperación de contraseña por correo (mín. 10 caracteres, mayúscula, minúscula y número).
-- **Verificación en dos pasos (MFA)** obligatoria para Administrador, Jefatura y Aprobador.
+- **Verificación en dos pasos (MFA)** obligatoria para Administrador, Jefatura, Aprobador y Comprador.
 - Usuarios y roles: invitar, asignar o revocar roles (con alcance por área y vigencia), desactivar usuarios (bloquea el acceso de inmediato).
 - Catálogos: áreas, centros de costo y categorías de compra.
 - Auditoría automática e inalterable de todos los cambios y de inicios/cierres de sesión.

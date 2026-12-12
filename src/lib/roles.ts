@@ -11,7 +11,7 @@ export const NOMBRE_ROL: Record<Rol, string> = {
 };
 
 /** Roles que deben usar doble factor (MFA) obligatoriamente. */
-export const ROLES_CON_MFA: Rol[] = ["ADMIN", "JEFATURA", "APROBADOR"];
+export const ROLES_CON_MFA: Rol[] = ["ADMIN", "JEFATURA", "APROBADOR", "COMPRADOR"];
 
 export function esRol(valor: unknown): valor is Rol {
   return typeof valor === "string" && (ROLES as readonly string[]).includes(valor);
