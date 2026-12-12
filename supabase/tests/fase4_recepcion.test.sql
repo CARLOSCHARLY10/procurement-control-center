@@ -1,7 +1,7 @@
 -- Pruebas de la Fase 4: recepción, seguimiento y cierre (pgTAP)
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(41);
+select plan(44);
 
 -- ---------------------------------------------------------------------------
 -- Datos: solicitud en gestión con una OC emitida (2 líneas)
@@ -142,13 +142,37 @@ select throws_ok($$select public.oc_registrar_recepcion('47000000-0000-0000-0000
 select throws_ok($$select public.oc_cerrar('47000000-0000-0000-0000-000000000001')$$, '42501', null, 'El solicitante no cierra la OC');
 
 select pg_temp.como('43000000-0000-0000-0000-000000000004');
-select lives_ok($$select public.oc_cerrar('47000000-0000-0000-0000-000000000001')$$, 'El comprador cierra la OC recibida');
 select pg_temp.como('43000000-0000-0000-0000-000000000001');
 select throws_ok($$select public.solicitud_cerrar('44000000-0000-0000-0000-000000000001')$$, '42501', null, 'El solicitante no cierra la solicitud');
 select pg_temp.como('43000000-0000-0000-0000-000000000004');
-select lives_ok($$select public.solicitud_cerrar('44000000-0000-0000-0000-000000000001', 'Compra completada')$$, 'El comprador cierra la solicitud');
+select lives_ok($$select public.oc_cerrar('47000000-0000-0000-0000-000000000001')$$, 'El comprador cierra la OC recibida');
 reset role;
-select is((select estado from public.solicitudes where id = '44000000-0000-0000-0000-000000000001'), 'CERRADA', 'La solicitud queda Cerrada');
+select is((select estado from public.solicitudes where id = '44000000-0000-0000-0000-000000000001'), 'CERRADA',
+          'Al cerrar su última OC recibida, la solicitud se cierra sola');
+select ok(exists(select 1 from public.historial_estados where registro_id = '44000000-0000-0000-0000-000000000001' and accion = 'CERRAR_AUTOMATICO'),
+          'El cierre automático queda en el historial');
+
+-- Una OC cerrada con saldo pendiente NO cierra la solicitud (cierre manual)
+insert into public.solicitudes (id, codigo, solicitante_id, area_id, centro_costo_id, categoria_id, titulo, descripcion,
+                                fecha_requerida, estado, ronda, aprobada_en, comprador_id, asignada_en)
+values ('44000000-0000-0000-0000-000000000002', 'PRB4-SOL-2', '43000000-0000-0000-0000-000000000001',
+        '40000000-0000-0000-0000-00000000000a', '41000000-0000-0000-0000-00000000000a', '42000000-0000-0000-0000-000000000001',
+        'Saldo T4', 'Prueba saldo', current_date + 30, 'EN_GESTION', 1, now(), '43000000-0000-0000-0000-000000000004', now());
+insert into public.solicitud_lineas (solicitud_id, descripcion, cantidad, precio_estimado) values ('44000000-0000-0000-0000-000000000002', 'Papel', 10, 5);
+insert into public.ordenes_compra (id, codigo, solicitud_id, proveedor_id, comprador_id, estado, emitida_en)
+values ('47000000-0000-0000-0000-000000000002', 'PRB4-OC-2', '44000000-0000-0000-0000-000000000002', '45000000-0000-0000-0000-000000000001',
+        '43000000-0000-0000-0000-000000000004', 'EMITIDA', now() - interval '1 day');
+insert into public.oc_lineas (id, oc_id, orden, descripcion, cantidad, precio_unitario) values
+  ('47100000-0000-0000-0000-000000000003', '47000000-0000-0000-0000-000000000002', 1, 'Papel', 10, 5);
+select pg_temp.como('43000000-0000-0000-0000-000000000001');
+select public.oc_registrar_recepcion('47000000-0000-0000-0000-000000000002', pg_temp.hoy(), true, null,
+  '[{"oc_linea_id":"47100000-0000-0000-0000-000000000003","cantidad":6}]');
+select pg_temp.como('43000000-0000-0000-0000-000000000004');
+select lives_ok($$select public.oc_cerrar('47000000-0000-0000-0000-000000000002', 'El proveedor no tiene más stock')$$, 'Se cierra una OC con saldo pendiente');
+select is((select estado from public.solicitudes where id = '44000000-0000-0000-0000-000000000002'), 'EN_GESTION',
+          'Con saldo pendiente la solicitud no se cierra sola');
+select lives_ok($$select public.solicitud_cerrar('44000000-0000-0000-0000-000000000002', 'Se acepta lo recibido')$$, 'El comprador la cierra manualmente');
+reset role;
 select ok(exists(select 1 from public.notificaciones where destinatario_id = '43000000-0000-0000-0000-000000000001' and tipo = 'SOLICITUD_CERRADA'),
           'El solicitante recibe aviso del cierre');
 

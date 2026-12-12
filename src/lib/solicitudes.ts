@@ -35,6 +35,7 @@ export const ACCIONES_HISTORIAL: Record<string, string> = {
   ASIGNAR: "Comprador asignado",
   REASIGNAR: "Comprador reasignado",
   CERRAR: "Solicitud cerrada (compra completada)",
+  CERRAR_AUTOMATICO: "Cerrada automáticamente (todo recibido)",
   EMITIR: "Orden de compra emitida",
   ENVIAR_APROBACION: "Enviada a aprobación de Jefatura (excede lo aprobado)",
 };

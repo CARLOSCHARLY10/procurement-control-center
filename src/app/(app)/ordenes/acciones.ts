@@ -173,7 +173,11 @@ export async function cerrarOC(_: EstadoFormulario, formData: FormData): Promise
   const { error } = await supabase.rpc("oc_cerrar", { p_oc: datos.data.id, p_comentario: datos.data.comentario || null });
   if (error) return { mensaje: mensajeError(error) };
   revalidatePath("/ordenes");
-  redirect(`/ordenes/${datos.data.id}?hecho=CERRADA`);
+  revalidatePath("/compras");
+  // Si era la última OC y todo se recibió, la base de datos cerró también la solicitud
+  const { data: oc } = await supabase.from("ordenes_compra").select("solicitud:solicitudes(estado)").eq("id", datos.data.id).maybeSingle();
+  const cerroSolicitud = (oc?.solicitud as unknown as { estado: string } | null)?.estado === "CERRADA";
+  redirect(`/ordenes/${datos.data.id}?hecho=${cerroSolicitud ? "CERRADA_CON_SOLICITUD" : "CERRADA"}`);
 }
 
 export async function cerrarSolicitud(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {

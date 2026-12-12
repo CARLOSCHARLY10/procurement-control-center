@@ -26,6 +26,7 @@ const CONFIRMACIONES = {
   RECIBIDA: "Recepción registrada: la orden quedó recibida completa. Se avisó al comprador.",
   RECEPCION_PARCIAL: "Recepción parcial registrada. Se avisó al comprador.",
   CERRADA: "La orden de compra quedó cerrada.",
+  CERRADA_CON_SOLICITUD: "La orden de compra quedó cerrada. Como era la última y todo se recibió, la solicitud también se cerró automáticamente y se avisó al solicitante.",
 } as const;
 
 type Proveedor = { razon_social: string; identificacion: string; contacto: string | null; email: string | null; telefono: string | null; direccion: string | null; ciudad: string | null };
@@ -224,7 +225,9 @@ export default async function FichaOC({ params, searchParams }: PageProps<"/orde
           {gestionaEntrega && ["RECIBIDA", "RECEPCION_PARCIAL"].includes(estado) && (
             <Tarjeta titulo="Cierre">
               <p className="mb-3 text-sm text-slate-600">
-                {estado === "RECIBIDA" ? "Todo fue recibido. Cierre la orden para terminar su gestión." : "Si el saldo pendiente no llegará, puede cerrar la orden indicando el motivo."}
+                {estado === "RECIBIDA"
+                  ? "Todo fue recibido. Al cerrar la orden, si es la última de la solicitud, la solicitud también se cerrará automáticamente."
+                  : "Si el saldo pendiente no llegará, puede cerrar la orden indicando el motivo. En ese caso la solicitud se cierra manualmente."}
               </p>
               <CerrarOC id={id} conSaldo={estado === "RECEPCION_PARCIAL"} />
             </Tarjeta>

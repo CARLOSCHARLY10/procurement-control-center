@@ -61,7 +61,7 @@ export function CerrarSolicitud({ id }: { id: string }) {
     <form action={accion} className="space-y-3">
       {estado?.mensaje && <Aviso tipo="error">{estado.mensaje}</Aviso>}
       <input type="hidden" name="id" value={id} />
-      <p className="text-sm text-slate-600">Todas las órdenes de compra están cerradas o anuladas. Cierre la solicitud para dar por completada la compra; se avisará al solicitante.</p>
+      <p className="text-sm text-slate-600">Todas las órdenes de compra están cerradas o anuladas, pero alguna se cerró con saldo pendiente. Cierre la solicitud para dar por terminada la compra; se avisará al solicitante.</p>
       <Campo etiqueta="Comentario (opcional)"><Entrada name="comentario" maxLength={2000} /></Campo>
       <BotonEnvio textoEnviando="Cerrando…">Cerrar solicitud</BotonEnvio>
     </form>
