@@ -3,14 +3,15 @@ import Link from "next/link";
 import { exigirSesion } from "@/lib/auth";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { fechaHora } from "@/lib/fechas";
-import { dinero, PRIORIDADES, type Prioridad } from "@/lib/solicitudes";
+import { dinero } from "@/lib/solicitudes";
+import { tipoSolicitud } from "@/lib/plazos";
 import { Encabezado } from "@/components/Encabezado";
 import { Celda, Etiqueta, Tabla } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Bandeja de aprobación" };
 
 type Fila = {
-  id: string; codigo: string; titulo: string; monto_estimado: number; moneda: string; prioridad: string;
+  id: string; codigo: string; titulo: string; monto_estimado: number; moneda: string; prioridad: string; tipo_compra: string | null;
   fecha_requerida: string; enviada_en: string; nivel_actual: number; niveles_total: number;
   solicitante: { nombre_completo: string } | null; area: { nombre: string } | null; centro: { codigo: string } | null;
 };
@@ -23,7 +24,7 @@ export default async function BandejaAprobacion() {
   const { data } = ids.length
     ? await supabase
         .from("solicitudes")
-        .select("id, codigo, titulo, monto_estimado, moneda, prioridad, fecha_requerida, enviada_en, nivel_actual, niveles_total, solicitante:perfiles!solicitudes_solicitante_id_fkey(nombre_completo), area:areas(nombre), centro:centros_costo(codigo)")
+        .select("id, codigo, titulo, monto_estimado, moneda, prioridad, tipo_compra, fecha_requerida, enviada_en, nivel_actual, niveles_total, solicitante:perfiles!solicitudes_solicitante_id_fkey(nombre_completo), area:areas(nombre), centro:centros_costo(codigo)")
         .in("id", ids)
         .order("enviada_en")
     : { data: [] };
@@ -32,7 +33,7 @@ export default async function BandejaAprobacion() {
   return (
     <>
       <Encabezado titulo="Bandeja de aprobación" descripcion="Solicitudes que esperan su decisión, de la más antigua a la más reciente." />
-      <Tabla columnas={["Código", "Título", "Solicitante", "Área · CC", "Monto", "Prioridad", "Nivel", "Enviada"]} vacio={!filas.length}>
+      <Tabla columnas={["Código", "Título", "Solicitante", "Área · CC", "Monto", "Tipo de compra", "Nivel", "Enviada"]} vacio={!filas.length}>
         {filas.map((f) => (
           <tr key={f.id}>
             <Celda className="whitespace-nowrap font-mono text-xs"><Link href={`/solicitudes/${f.id}`} className="text-blue-800 hover:underline">{f.codigo}</Link></Celda>
@@ -40,7 +41,7 @@ export default async function BandejaAprobacion() {
             <Celda>{f.solicitante?.nombre_completo}</Celda>
             <Celda>{f.area?.nombre} · {f.centro?.codigo}</Celda>
             <Celda className="whitespace-nowrap text-right">{dinero(f.monto_estimado, f.moneda)}</Celda>
-            <Celda>{f.prioridad === "URGENTE" || f.prioridad === "ALTA" ? <Etiqueta color="rojo">{PRIORIDADES[f.prioridad as Prioridad]}</Etiqueta> : PRIORIDADES[f.prioridad as Prioridad]}</Celda>
+            <Celda>{f.prioridad === "URGENTE" ? <Etiqueta color="rojo">Urgente</Etiqueta> : tipoSolicitud(f.prioridad, f.tipo_compra)}</Celda>
             <Celda>{f.nivel_actual} de {f.niveles_total}</Celda>
             <Celda className="whitespace-nowrap">{fechaHora(f.enviada_en)}</Celda>
           </tr>

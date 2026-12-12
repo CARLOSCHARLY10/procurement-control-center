@@ -1,7 +1,7 @@
 -- Pruebas: ficha técnica, criterios de prioridad y tiempos de compra (pgTAP)
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(30);
 
 insert into public.areas (id, codigo, nombre) values ('70000000-0000-0000-0000-00000000000a', 'T7-A', 'Área T7');
 insert into public.centros_costo (id, codigo, nombre, area_id) values
@@ -34,13 +34,12 @@ create function pg_temp.criterio(p_prioridad text) returns uuid language sql as 
 select is(app.sumar_dias_habiles('2026-12-11', 1), '2026-12-14'::date, 'Un día hábil después del viernes es el lunes');
 select is(app.sumar_dias_habiles('2026-12-14', 5), '2026-12-21'::date, 'Cinco días hábiles saltan el fin de semana');
 select pg_temp.como('73000000-0000-0000-0000-000000000001');
-select is(public.fecha_minima_compra('72000000-0000-0000-0000-000000000001', 'MEDIA', 'NO_RECURRENTE'), app.sumar_dias_habiles(pg_temp.hoy(), 15),
+select is(public.fecha_minima_compra('72000000-0000-0000-0000-000000000001', 'NORMAL', 'NO_RECURRENTE'), app.sumar_dias_habiles(pg_temp.hoy(), 15),
           'No recurrente: 15 días hábiles');
-select is(public.dias_compra('72000000-0000-0000-0000-000000000001', 'MEDIA', 'RECURRENTE'), 7, 'Recurrente: 7 días hábiles');
-select is(public.dias_compra('72000000-0000-0000-0000-000000000001', 'ALTA', 'RECURRENTE'), 7, 'Alta no cambia el plazo: lo da el tipo de compra');
+select is(public.dias_compra('72000000-0000-0000-0000-000000000001', 'NORMAL', 'RECURRENTE'), 7, 'Recurrente: 7 días hábiles');
 select is(public.dias_compra('72000000-0000-0000-0000-000000000001', 'URGENTE', 'NO_RECURRENTE'), 2, 'Urgente: 2 días hábiles, manda sobre el tipo');
-select is(public.dias_compra('72000000-0000-0000-0000-000000000003', 'MEDIA', null), 7, 'Sin tipo elegido se usa el de la categoría');
-select is(public.dias_compra('72000000-0000-0000-0000-000000000002', 'MEDIA', 'RECURRENTE'), 30, 'Una categoría con plazo propio mayor lo impone');
+select is(public.dias_compra('72000000-0000-0000-0000-000000000003', 'NORMAL', null), 7, 'Sin tipo elegido se usa el de la categoría');
+select is(public.dias_compra('72000000-0000-0000-0000-000000000002', 'NORMAL', 'RECURRENTE'), 30, 'Una categoría con plazo propio mayor lo impone');
 select is(public.dias_compra('72000000-0000-0000-0000-000000000002', 'URGENTE', 'RECURRENTE'), 2, 'La urgencia no espera el plazo de la categoría');
 
 -- ---------------------------------------------------------------------------
@@ -65,33 +64,36 @@ update public.solicitudes set criterios_aceptacion = 'Certificado EN 374 y muest
 select throws_like($$select public.solicitud_enviar('74000000-0000-0000-0000-000000000001')$$, '%lugar de entrega%',
           'Sin lugar de entrega no se envía');
 update public.solicitudes set lugar_entrega = 'Bodega Guayaquil' where id = '74000000-0000-0000-0000-000000000001';
-select throws_like($$select public.solicitud_enviar('74000000-0000-0000-0000-000000000001')$$, '%recurrente o no recurrente%',
+select throws_like($$select public.solicitud_enviar('74000000-0000-0000-0000-000000000001')$$, '%tipo de compra%',
           'Debe indicar si la compra es recurrente');
 update public.solicitudes set tipo_compra = 'NO_RECURRENTE', fecha_requerida = pg_temp.hoy() + 3
  where id = '74000000-0000-0000-0000-000000000001';
 select throws_like($$select public.solicitud_enviar('74000000-0000-0000-0000-000000000001')$$, '%fecha más temprana posible%',
           'Una fecha antes del tiempo de compra no se acepta');
-update public.solicitudes set fecha_requerida = public.fecha_minima_compra(categoria_id, 'MEDIA', 'NO_RECURRENTE')
+update public.solicitudes set fecha_requerida = public.fecha_minima_compra(categoria_id, 'NORMAL', 'NO_RECURRENTE')
  where id = '74000000-0000-0000-0000-000000000001';
 select lives_ok($$select public.solicitud_enviar('74000000-0000-0000-0000-000000000001')$$, 'Con la ficha completa y fecha real se envía');
 select is((select fecha_minima from public.solicitudes where id = '74000000-0000-0000-0000-000000000001'),
           app.sumar_dias_habiles(pg_temp.hoy(), 15), 'Queda registrada la fecha mínima calculada');
 
 -- ---------------------------------------------------------------------------
--- 3. Prioridad Alta y Urgente: criterio, justificación, impacto y respaldo
+-- 3. Urgente: criterio, justificación, impacto y respaldo (sin tipo de compra)
 -- ---------------------------------------------------------------------------
+select throws_ok($$insert into public.solicitudes (centro_costo_id, categoria_id, titulo, descripcion, fecha_requerida, prioridad)
+  values ('71000000-0000-0000-0000-00000000000a', '72000000-0000-0000-0000-000000000001', 'X', 'X', current_date + 30, 'ALTA')$$, '23514', null,
+          'Ya no existe la prioridad Alta (solo Recurrente, No recurrente o Urgente)');
 insert into public.solicitudes (id, centro_costo_id, categoria_id, titulo, descripcion, fecha_requerida, prioridad,
-                                especificaciones, criterios_aceptacion, lugar_entrega, tipo_compra)
+                                especificaciones, criterios_aceptacion, lugar_entrega)
 values ('74000000-0000-0000-0000-000000000002', '71000000-0000-0000-0000-00000000000a', '72000000-0000-0000-0000-000000000002',
-        'Repuesto bomba', 'Repuesto para la bomba principal de agua de la planta', app.sumar_dias_habiles(pg_temp.hoy(), 30), 'ALTA',
-        'Sello mecánico 1.5 pulgadas compatible con bomba Grundfos CR32', 'Prueba de funcionamiento sin fugas', 'Planta Durán', 'RECURRENTE');
+        'Repuesto bomba', 'Repuesto para la bomba principal de agua de la planta', app.sumar_dias_habiles(pg_temp.hoy(), 2), 'URGENTE',
+        'Sello mecánico 1.5 pulgadas compatible con bomba Grundfos CR32', 'Prueba de funcionamiento sin fugas', 'Planta Durán');
 insert into public.solicitud_lineas (solicitud_id, descripcion, cantidad, precio_estimado) values ('74000000-0000-0000-0000-000000000002', 'Sello', 2, 300);
 select throws_like($$select public.solicitud_enviar('74000000-0000-0000-0000-000000000002')$$, '%elija el criterio%',
-          'Prioridad Alta exige elegir el criterio');
-update public.solicitudes set criterio_prioridad_id = pg_temp.criterio('MEDIA') where id = '74000000-0000-0000-0000-000000000002';
+          'Urgente exige elegir el criterio');
+update public.solicitudes set criterio_prioridad_id = pg_temp.criterio('ALTA') where id = '74000000-0000-0000-0000-000000000002';
 select throws_like($$select public.solicitud_enviar('74000000-0000-0000-0000-000000000002')$$, '%no corresponde%',
-          'El criterio debe ser del mismo nivel de prioridad');
-update public.solicitudes set criterio_prioridad_id = pg_temp.criterio('ALTA'), justificacion_urgencia = 'Se daña'
+          'Un criterio antiguo de Alta ya no sirve');
+update public.solicitudes set criterio_prioridad_id = pg_temp.criterio('URGENTE'), justificacion_urgencia = 'Se daña'
  where id = '74000000-0000-0000-0000-000000000002';
 select throws_like($$select public.solicitud_enviar('74000000-0000-0000-0000-000000000002')$$, '%justifique la urgencia%',
           'La justificación debe tener hechos concretos');
@@ -101,8 +103,8 @@ select throws_like($$select public.solicitud_enviar('74000000-0000-0000-0000-000
           'Debe explicar el impacto de no comprar');
 update public.solicitudes set impacto_no_compra = 'Sin agua de proceso se detiene la línea 2'
  where id = '74000000-0000-0000-0000-000000000002';
-select lives_ok($$select public.solicitud_enviar('74000000-0000-0000-0000-000000000002')$$,
-          'Alta justificada se envía respetando el plazo de la categoría');
+select throws_like($$select public.solicitud_enviar('74000000-0000-0000-0000-000000000002')$$, '%respaldo%',
+          'Urgente no pide tipo de compra pero sí respaldo, y no espera los 30 días de la categoría');
 
 insert into public.solicitudes (id, centro_costo_id, categoria_id, titulo, descripcion, fecha_requerida, prioridad,
                                 especificaciones, criterios_aceptacion, lugar_entrega, criterio_prioridad_id, justificacion_urgencia, impacto_no_compra, tipo_compra)
@@ -130,11 +132,13 @@ select is((select dias_habiles from public.plazos_compra where prioridad = 'NO_R
 select pg_temp.como('73000000-0000-0000-0000-000000000005');
 update public.plazos_compra set dias_habiles = 12 where prioridad = 'NO_RECURRENTE';
 select is((select dias_habiles from public.plazos_compra where prioridad = 'NO_RECURRENTE'), 12, 'La Jefatura ajusta el plazo de no recurrentes');
-select lives_ok($$insert into public.criterios_prioridad (prioridad, nombre) values ('ALTA', 'Lanzamiento comercial con fecha pública')$$,
-          'La Jefatura agrega criterios');
+select lives_ok($$insert into public.criterios_prioridad (prioridad, nombre) values ('URGENTE', 'Corte de energía en planta')$$,
+          'La Jefatura agrega criterios de urgencia');
+select throws_ok($$insert into public.criterios_prioridad (prioridad, nombre) values ('ALTA', 'Lanzamiento comercial')$$, '23514', null,
+          'Ya no hay criterios para Alta, Media o Baja');
 reset role;
 set local role anon;
-select throws_ok($$select public.fecha_minima_compra('72000000-0000-0000-0000-000000000001', 'MEDIA', 'RECURRENTE')$$, '42501', null,
+select throws_ok($$select public.fecha_minima_compra('72000000-0000-0000-0000-000000000001', 'NORMAL', 'RECURRENTE')$$, '42501', null,
           'Un visitante anónimo no consulta plazos');
 
 select * from finish();

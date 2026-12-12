@@ -2,8 +2,8 @@
 import { useActionState, useState, type ReactNode } from "react";
 import { guardarSolicitud } from "./acciones";
 import { Aviso, Boton, Campo, Entrada, Selector } from "@/components/ui";
-import { dinero, PRIORIDADES } from "@/lib/solicitudes";
-import { diasCompra, fechaLegible, GUIA_PRIORIDAD, GUIA_TIPO_COMPRA, sumarDiasHabiles, tipoEfectivo, TIPOS_COMPRA, type CategoriaFicha, type CriterioPrioridad, type Plazo } from "@/lib/plazos";
+import { dinero } from "@/lib/solicitudes";
+import { diasCompra, fechaLegible, GUIA_PRIORIDAD, GUIA_TIPO_COMPRA, OPCIONES_COMPRA, sumarDiasHabiles, tipoEfectivo, TIPOS_COMPRA, type CategoriaFicha, type CriterioPrioridad, type Plazo } from "@/lib/plazos";
 
 type Linea = { descripcion: string; cantidad: string; unidad: string; precio_estimado: string };
 type Opcion = { id: string; nombre: string };
@@ -36,7 +36,6 @@ export type DatosSolicitud = {
 
 const lineaVacia: Linea = { descripcion: "", cantidad: "1", unidad: "UND", precio_estimado: "" };
 const claseTexto = "block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20";
-const ORDEN_PRIORIDAD = ["BAJA", "MEDIA", "ALTA", "URGENTE"];
 
 function Seccion({ titulo, descripcion, children, paso }: { titulo: string; descripcion?: string; children: ReactNode; paso: number }) {
   return (
@@ -61,7 +60,7 @@ export function FormularioSolicitud({ inicial, centros, categorias, plazos, crit
   // Todo controlado: si el servidor rechaza el envío, no se pierde lo escrito
   const [d, setD] = useState({
     titulo: inicial?.titulo ?? "", descripcion: inicial?.descripcion ?? "", centro_costo_id: inicial?.centro_costo_id ?? "",
-    categoria_id: inicial?.categoria_id ?? "", fecha_requerida: inicial?.fecha_requerida ?? "", prioridad: inicial?.prioridad ?? "MEDIA",
+    categoria_id: inicial?.categoria_id ?? "", fecha_requerida: inicial?.fecha_requerida ?? "", prioridad: inicial?.prioridad ?? "NORMAL",
     alcance: inicial?.alcance ?? "", especificaciones: inicial?.especificaciones ?? "", criterios_aceptacion: inicial?.criterios_aceptacion ?? "",
     lugar_entrega: inicial?.lugar_entrega ?? "", marca_referencia: inicial?.marca_referencia ?? "", garantia_requerida: inicial?.garantia_requerida ?? "",
     normas_requisitos: inicial?.normas_requisitos ?? "", contacto_tecnico: inicial?.contacto_tecnico ?? "",
@@ -78,10 +77,10 @@ export function FormularioSolicitud({ inicial, centros, categorias, plazos, crit
   const categoria = categorias.find((x) => x.id === d.categoria_id) ?? null;
   const tipo = tipoEfectivo(d.tipo_compra, categoria);
   const dias = diasCompra(plazos, d.prioridad, tipo, categoria);
-  const diasUrgente = diasCompra(plazos, "URGENTE", tipo, categoria);
+  const opcion = d.prioridad === "URGENTE" ? "URGENTE" : tipo;
   const minima = sumarDiasHabiles(hoy, dias);
   const fechaCorta = d.fecha_requerida !== "" && d.fecha_requerida < minima;
-  const esUrgente = d.prioridad === "ALTA" || d.prioridad === "URGENTE";
+  const esUrgente = d.prioridad === "URGENTE";
   const criteriosNivel = criterios.filter((x) => x.prioridad === d.prioridad);
   const fichaLista = [d.descripcion.trim().length >= 20, d.especificaciones.trim().length >= 20, d.criterios_aceptacion.trim().length >= 10, d.lugar_entrega.trim().length >= 3];
   const total = lineas.reduce((s, l) => s + (Number(l.cantidad) || 0) * (Number(l.precio_estimado) || 0), 0);
@@ -172,48 +171,32 @@ export function FormularioSolicitud({ inicial, centros, categorias, plazos, crit
         </p>
       </Seccion>
 
-      <Seccion paso={3} titulo="Tipo de compra, prioridad y fecha requerida" descripcion="El tipo de compra define el tiempo de compra; solo Urgente lo acorta. La prioridad ordena la atención con criterios objetivos.">
-        <fieldset className="mb-4 grid gap-3 md:grid-cols-2">
+      <Seccion paso={3} titulo="Tipo de compra y fecha requerida" descripcion="El tipo de compra define cuánto toma comprar. Marque Urgente solo si cumple uno de sus criterios.">
+        <fieldset className="grid gap-3 md:grid-cols-3">
           <legend className="mb-2 text-sm font-medium text-slate-700">Tipo de compra *</legend>
-          {(Object.keys(TIPOS_COMPRA) as (keyof typeof TIPOS_COMPRA)[]).map((t) => {
-            const activo = tipo === t;
+          {(Object.keys(OPCIONES_COMPRA) as (keyof typeof OPCIONES_COMPRA)[]).map((t) => {
+            const activo = opcion === t;
+            const rojo = t === "URGENTE";
             return (
-              <label key={t} className={`cursor-pointer rounded-lg border p-3 text-sm ${activo ? "border-blue-600 bg-blue-50 ring-2 ring-blue-600/20" : "border-slate-200 hover:border-slate-300"}`}>
+              <label key={t} className={`cursor-pointer rounded-lg border p-3 text-sm ${activo ? (rojo ? "border-red-600 bg-red-50 ring-2 ring-red-600/20" : "border-blue-600 bg-blue-50 ring-2 ring-blue-600/20") : "border-slate-200 hover:border-slate-300"}`}>
                 <span className="flex items-center gap-2 font-semibold">
-                  <input type="radio" name="tipo_compra" value={t} checked={activo} required onChange={() => setD((x) => ({ ...x, tipo_compra: t }))} />
-                  {TIPOS_COMPRA[t]}
+                  <input type="radio" name="tipo_compra" value={t} checked={activo} required
+                    onChange={() => setD((x) => ({ ...x, prioridad: t === "URGENTE" ? "URGENTE" : "NORMAL", tipo_compra: t === "URGENTE" ? x.tipo_compra : t, criterio_prioridad_id: t === "URGENTE" ? x.criterio_prioridad_id : "" }))} />
+                  {OPCIONES_COMPRA[t]}
                 </span>
-                <span className="mt-1 block text-xs font-medium text-blue-800">{diasCompra(plazos, "MEDIA", t, categoria)} días hábiles de compra</span>
-                <span className="mt-1 block text-xs text-slate-600">{GUIA_TIPO_COMPRA[t]}</span>
+                <span className={`mt-1 block text-xs font-medium ${rojo ? "text-red-800" : "text-blue-800"}`}>{diasCompra(plazos, t === "URGENTE" ? "URGENTE" : "NORMAL", t, categoria)} días hábiles de compra</span>
+                <span className="mt-1 block text-xs text-slate-600">{rojo ? GUIA_PRIORIDAD.URGENTE : GUIA_TIPO_COMPRA[t]}</span>
               </label>
             );
           })}
-          {!d.tipo_compra && categoria?.tipo_compra_defecto && (
-            <p className="text-xs text-slate-500 md:col-span-2">Sugerido por la categoría {categoria.nombre}. Cámbielo si no corresponde.</p>
+          {!esUrgente && !d.tipo_compra && categoria?.tipo_compra_defecto && (
+            <p className="text-xs text-slate-500 md:col-span-3">Sugerido por la categoría {categoria.nombre}. Cámbielo si no corresponde.</p>
           )}
-        </fieldset>
-        <fieldset className="grid gap-3 md:grid-cols-4">
-          <legend className="sr-only">Prioridad</legend>
-          {ORDEN_PRIORIDAD.map((p) => {
-            const activo = d.prioridad === p;
-            return (
-              <label key={p} className={`cursor-pointer rounded-lg border p-3 text-sm ${activo ? "border-blue-600 bg-blue-50 ring-2 ring-blue-600/20" : "border-slate-200 hover:border-slate-300"}`}>
-                <span className="flex items-center gap-2 font-semibold">
-                  <input type="radio" name="prioridad" value={p} checked={activo} onChange={() => setD((x) => ({ ...x, prioridad: p, criterio_prioridad_id: "" }))} />
-                  {PRIORIDADES[p as keyof typeof PRIORIDADES]}
-                </span>
-                <span className="mt-1 block text-xs font-medium text-blue-800">
-                  {p === "URGENTE" ? `${diasUrgente} días hábiles de compra` : tipo ? `${diasCompra(plazos, p, tipo, categoria)} días hábiles (${TIPOS_COMPRA[tipo as keyof typeof TIPOS_COMPRA].toLowerCase()})` : "Plazo según el tipo de compra"}
-                </span>
-                <span className="mt-1 block text-xs text-slate-600">{GUIA_PRIORIDAD[p]}</span>
-              </label>
-            );
-          })}
         </fieldset>
 
         <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <div className="md:col-span-2">
-            <Campo etiqueta={`Criterio que justifica la prioridad${esUrgente ? " *" : " (opcional)"}`}>
+          {esUrgente && <div className="md:col-span-2">
+            <Campo etiqueta="Criterio que justifica la urgencia *">
               <Selector {...c("criterio_prioridad_id")} required={esUrgente}>
                 <option value="">{esUrgente ? "Seleccione el criterio…" : "Sin criterio específico"}</option>
                 {criteriosNivel.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
@@ -222,7 +205,7 @@ export function FormularioSolicitud({ inicial, centros, categorias, plazos, crit
             {d.criterio_prioridad_id && (
               <p className="mt-1 text-xs text-slate-500">{criterios.find((x) => x.id === d.criterio_prioridad_id)?.descripcion}</p>
             )}
-          </div>
+          </div>}
           {esUrgente && (
             <>
               <Campo etiqueta="Justificación de la urgencia *" ayuda="Hechos concretos: qué pasó, desde cuándo, quién lo detectó. Reemplaza el correo de urgencia.">
@@ -245,7 +228,7 @@ export function FormularioSolicitud({ inicial, centros, categorias, plazos, crit
             <div className="md:col-span-2">
               <Aviso tipo="error">
                 La fecha {fechaLegible(d.fecha_requerida)} no es alcanzable{d.prioridad === "URGENTE" ? " ni siendo urgente" : ""}. Elija desde el {fechaLegible(minima)}
-                {d.prioridad !== "URGENTE" ? ". Solo la prioridad Urgente acorta el plazo, y exige cumplir uno de sus criterios con respaldo." : "."}
+                {d.prioridad !== "URGENTE" ? ". Solo una compra Urgente acorta el plazo, y exige cumplir uno de sus criterios con respaldo." : "."}
               </Aviso>
             </div>
           )}

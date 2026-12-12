@@ -1,4 +1,4 @@
-import { TIPOS_COMPRA } from "@/lib/plazos";
+import { tipoSolicitud } from "@/lib/plazos";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,7 +6,7 @@ import { z } from "zod";
 import { exigirSesion, tieneAlguno } from "@/lib/auth";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { fechaHora } from "@/lib/fechas";
-import { accionHistorial, DECISIONES, dinero, PRIORIDADES, TIPOS_APROBADOR, type Prioridad } from "@/lib/solicitudes";
+import { accionHistorial, DECISIONES, dinero, TIPOS_APROBADOR } from "@/lib/solicitudes";
 import { Encabezado } from "@/components/Encabezado";
 import { EstadoSolicitud } from "@/components/EstadoSolicitud";
 import { Aviso, Celda, Etiqueta, Tabla, Tarjeta } from "@/components/ui";
@@ -85,11 +85,10 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
               <div><dt className="text-slate-500">Centro de costo</dt><dd>{(s.centro as { codigo: string; nombre: string } | null)?.codigo} · {(s.centro as { nombre: string } | null)?.nombre}</dd></div>
               <div><dt className="text-slate-500">Categoría</dt><dd>{(s.categoria as { nombre: string } | null)?.nombre}</dd></div>
               <div><dt className="text-slate-500">Fecha requerida</dt><dd>{s.fecha_requerida}</dd></div>
-              {s.tipo_compra && <div><dt className="text-slate-500">Tipo de compra</dt><dd>{TIPOS_COMPRA[s.tipo_compra as keyof typeof TIPOS_COMPRA]}</dd></div>}
               <div>
-                <dt className="text-slate-500">Prioridad</dt>
+                <dt className="text-slate-500">Tipo de compra</dt>
                 <dd>
-                  <Etiqueta color={s.prioridad === "URGENTE" ? "rojo" : s.prioridad === "ALTA" ? "azul" : "gris"}>{PRIORIDADES[s.prioridad as Prioridad]}</Etiqueta>
+                  <Etiqueta color={s.prioridad === "URGENTE" ? "rojo" : s.tipo_compra === "RECURRENTE" ? "verde" : s.tipo_compra ? "azul" : "gris"}>{tipoSolicitud(s.prioridad, s.tipo_compra)}</Etiqueta>
                   {(s.criterio as { nombre: string } | null)?.nombre && <span className="block text-xs text-slate-600">{(s.criterio as { nombre: string }).nombre}</span>}
                 </dd>
               </div>

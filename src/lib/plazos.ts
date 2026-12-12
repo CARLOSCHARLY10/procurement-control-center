@@ -25,7 +25,16 @@ export const GUIA_TIPO_COMPRA: Record<string, string> = {
   NO_RECURRENTE: "Compra nueva o puntual: hay que buscar proveedores, cotizar, comparar y aprobar (equipos, proyectos, servicios especiales).",
 };
 
-export const NOMBRE_PLAZO: Record<string, string> = { URGENTE: "Urgente", RECURRENTE: "Compra recurrente", NO_RECURRENTE: "Compra no recurrente" };
+export const NOMBRE_PLAZO: Record<string, string> = { URGENTE: "Urgente", RECURRENTE: "Recurrente", NO_RECURRENTE: "No recurrente" };
+
+/** El único selector que ve el solicitante. */
+export const OPCIONES_COMPRA = { RECURRENTE: "Recurrente", NO_RECURRENTE: "No recurrente", URGENTE: "Urgente" } as const;
+
+/** Cómo se muestra una solicitud: Urgente, o su tipo de compra. */
+export function tipoSolicitud(prioridad: string | null | undefined, tipo: string | null | undefined) {
+  if (prioridad === "URGENTE") return "Urgente";
+  return tipo ? OPCIONES_COMPRA[tipo as keyof typeof OPCIONES_COMPRA] ?? tipo : "Sin clasificar";
+}
 
 /** Tipo efectivo: el elegido o, si no hay, el que sugiere la categoría. */
 export const tipoEfectivo = (tipo: string | null | undefined, categoria?: CategoriaFicha | null) =>
@@ -46,8 +55,6 @@ export const fechaLegible = (f: string) => f.split("-").reverse().join("/");
 
 /** Qué significa cada prioridad (se muestra al solicitante). */
 export const GUIA_PRIORIDAD: Record<string, string> = {
-  URGENTE: "Riesgo para personas, operación detenida (o en menos de 72 h), sanción legal inminente o emergencia. Es la única prioridad que acorta el plazo. Exige criterio, justificación y documento de respaldo.",
-  ALTA: "Riesgo de parar la operación en 2 semanas, compromiso firme con cliente, requisito regulatorio o hito de proyecto. Se atiende primero, con el plazo del tipo de compra. Exige criterio y justificación.",
-  MEDIA: "Necesidad planificada o mejora operativa con fecha deseada. Es la prioridad normal.",
-  BAJA: "Mejora o conveniencia sin impacto en la operación; hay stock suficiente.",
+  NORMAL: "Toda compra planificada. El plazo lo da el tipo de compra (recurrente o no recurrente).",
+  URGENTE: "Riesgo para personas, operación detenida (o en menos de 72 h), sanción legal inminente o emergencia. Exige criterio, justificación y documento de respaldo. La falta de planificación no la convierte en urgente.",
 };

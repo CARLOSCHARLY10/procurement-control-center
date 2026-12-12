@@ -1,8 +1,7 @@
 "use client";
 import { useActionState } from "react";
-import { Aviso, Campo, Entrada, Selector } from "@/components/ui";
+import { Aviso, Campo, Entrada } from "@/components/ui";
 import { BotonEnvio } from "@/components/BotonEnvio";
-import { PRIORIDADES } from "@/lib/solicitudes";
 import { NOMBRE_PLAZO } from "@/lib/plazos";
 import { guardarCriterioPrioridad, guardarPlazos } from "./acciones";
 
@@ -28,14 +27,10 @@ export function NuevoCriterio() {
   return (
     <form action={accion} className="space-y-3">
       {estado?.mensaje && <Aviso tipo={estado.ok ? "exito" : "error"}>{estado.mensaje}</Aviso>}
-      <div className="grid gap-3 sm:grid-cols-4">
-        <Campo etiqueta="Prioridad">
-          <Selector name="prioridad" defaultValue="ALTA">
-            {Object.entries(PRIORIDADES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </Selector>
-        </Campo>
-        <div className="sm:col-span-3"><Campo etiqueta="Criterio"><Entrada name="nombre" maxLength={150} required /></Campo></div>
-        <div className="sm:col-span-4"><Campo etiqueta="Ejemplos o aclaración"><Entrada name="descripcion" maxLength={500} /></Campo></div>
+      <input type="hidden" name="prioridad" value="URGENTE" />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Campo etiqueta="Criterio de urgencia"><Entrada name="nombre" maxLength={150} required /></Campo>
+        <Campo etiqueta="Ejemplos o aclaración"><Entrada name="descripcion" maxLength={500} /></Campo>
       </div>
       <BotonEnvio>Agregar criterio</BotonEnvio>
     </form>

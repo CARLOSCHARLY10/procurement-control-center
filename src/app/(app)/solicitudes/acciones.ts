@@ -5,7 +5,7 @@ import { z } from "zod";
 import { exigirSesion } from "@/lib/auth";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { mensajeError, type EstadoFormulario } from "@/lib/formulario";
-import { hoyEcuador, PRIORIDADES, type Prioridad } from "@/lib/solicitudes";
+import { hoyEcuador } from "@/lib/solicitudes";
 import { CAMPOS_FICHA } from "@/lib/ficha";
 
 const esquemaLinea = z.object({
@@ -25,7 +25,6 @@ const esquemaSolicitud = z.object({
   centro_costo_id: z.uuid("Seleccione un centro de costo"),
   categoria_id: z.uuid("Seleccione una categoría"),
   fecha_requerida: z.iso.date("Indique la fecha requerida"),
-  prioridad: z.enum(Object.keys(PRIORIDADES) as [Prioridad, ...Prioridad[]]),
   alcance: opcional(3000),
   especificaciones: opcional(4000),
   criterios_aceptacion: opcional(2000),
@@ -37,7 +36,8 @@ const esquemaSolicitud = z.object({
   requiere_capacitacion: marca,
   normas_requisitos: opcional(1000),
   contacto_tecnico: opcional(200),
-  tipo_compra: z.union([z.literal("").transform(() => null), z.enum(["RECURRENTE", "NO_RECURRENTE"])]).optional().transform((v) => v ?? null),
+  // Un solo selector: Recurrente, No recurrente o Urgente (se guarda como prioridad + tipo de compra)
+  tipo_compra: z.union([z.literal("").transform(() => null), z.enum(["RECURRENTE", "NO_RECURRENTE", "URGENTE"])]).optional().transform((v) => v ?? null),
   criterio_prioridad_id: z.union([z.literal("").transform(() => null), z.uuid()]).optional().transform((v) => v ?? null),
   justificacion_urgencia: opcional(2000),
   impacto_no_compra: opcional(1000),
@@ -53,7 +53,11 @@ const esquemaSolicitud = z.object({
     })
     .pipe(z.array(esquemaLinea).min(1, "Agregue al menos una línea").max(100, "Máximo 100 líneas")),
   enviar: z.string().optional(),
-});
+}).transform(({ tipo_compra, ...resto }) => ({
+  ...resto,
+  prioridad: tipo_compra === "URGENTE" ? "URGENTE" : "NORMAL",
+  tipo_compra: tipo_compra === "URGENTE" ? null : tipo_compra,
+}));
 
 /** Guarda un borrador (nuevo o existente) y, si se pide, lo envía a aprobación. */
 export async function guardarSolicitud(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {

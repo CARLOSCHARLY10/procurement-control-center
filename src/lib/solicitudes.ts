@@ -9,7 +9,7 @@ export const ESTADOS_SOLICITUD = {
 } as const;
 export type EstadoSolicitud = keyof typeof ESTADOS_SOLICITUD;
 
-export const PRIORIDADES = { BAJA: "Baja", MEDIA: "Media", ALTA: "Alta", URGENTE: "Urgente" } as const;
+export const PRIORIDADES = { NORMAL: "Normal", URGENTE: "Urgente" } as const;
 export type Prioridad = keyof typeof PRIORIDADES;
 
 export const DECISIONES = {

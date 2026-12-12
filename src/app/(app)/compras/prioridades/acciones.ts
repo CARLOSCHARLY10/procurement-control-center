@@ -5,7 +5,7 @@ import { exigirRol } from "@/lib/auth";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { mensajeError, type EstadoFormulario } from "@/lib/formulario";
 
-const PRIORIDAD = z.enum(["BAJA", "MEDIA", "ALTA", "URGENTE"]);
+const PRIORIDAD = z.literal("URGENTE");
 const NOMBRE_PLAZO: Record<string, string> = { URGENTE: "Urgente", RECURRENTE: "Recurrente", NO_RECURRENTE: "No recurrente" };
 
 export async function guardarPlazos(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {

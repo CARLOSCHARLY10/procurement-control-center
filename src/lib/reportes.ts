@@ -1,7 +1,8 @@
 import "server-only";
 import ExcelJS from "exceljs";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ESTADOS_SOLICITUD, PRIORIDADES } from "@/lib/solicitudes";
+import { ESTADOS_SOLICITUD } from "@/lib/solicitudes";
+import { tipoSolicitud } from "@/lib/plazos";
 import { ESTADOS_OC, TIPOS_IDENTIFICACION } from "@/lib/compras";
 import { limites } from "@/lib/periodo";
 import type { Comparativo } from "@/lib/comparativo";
@@ -53,7 +54,7 @@ const etiquetaOC = (v: unknown) => ESTADOS_OC[v as keyof typeof ESTADOS_OC]?.eti
 // -----------------------------------------------------------------------------
 // Lectura de datos (RLS del usuario)
 // -----------------------------------------------------------------------------
-const SOL = "codigo, titulo, estado, prioridad, monto_estimado, fecha_requerida, enviada_en, aprobada_en, asignada_en, cerrada_en, area:areas(nombre), centro:centros_costo(codigo, nombre), categoria:categorias_compra(nombre), solicitante:perfiles!solicitudes_solicitante_id_fkey(nombre_completo), comprador:perfiles!solicitudes_comprador_id_fkey(nombre_completo)";
+const SOL = "codigo, titulo, estado, prioridad, tipo_compra, monto_estimado, fecha_requerida, enviada_en, aprobada_en, asignada_en, cerrada_en, area:areas(nombre), centro:centros_costo(codigo, nombre), categoria:categorias_compra(nombre), solicitante:perfiles!solicitudes_solicitante_id_fkey(nombre_completo), comprador:perfiles!solicitudes_comprador_id_fkey(nombre_completo)";
 const SOL_EN_OC = "codigo, monto_estimado, area:areas(nombre), centro:centros_costo(codigo, nombre), categoria:categorias_compra(nombre), solicitante:perfiles!solicitudes_solicitante_id_fkey(nombre_completo)";
 
 async function leer(supabase: SupabaseClient, desde: string, hasta: string, hojas: Set<string>) {
@@ -176,7 +177,7 @@ const COLUMNAS = {
     { titulo: "Código", ancho: 18, valor: (f) => t(f.codigo) },
     { titulo: "Título", ancho: 32, valor: (f) => t(f.titulo) },
     { titulo: "Estado", ancho: 20, valor: (f) => etiquetaSol(f.estado) },
-    { titulo: "Prioridad", ancho: 11, valor: (f) => PRIORIDADES[f.prioridad as keyof typeof PRIORIDADES] ?? t(f.prioridad) },
+    { titulo: "Tipo de compra", ancho: 15, valor: (f) => tipoSolicitud(f.prioridad as string, f.tipo_compra as string | null) },
     { titulo: "Solicitante", ancho: 24, valor: (f) => t(r(f.solicitante)?.nombre_completo) },
     { titulo: "Área", ancho: 18, valor: (f) => t(r(f.area)?.nombre) },
     { titulo: "Centro de costo", ancho: 24, valor: (f) => centro(r(f.centro)) },
