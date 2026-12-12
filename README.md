@@ -69,7 +69,7 @@ Plataforma web para gestionar solicitudes de compra, órdenes de compra, aprobac
 
 - **Tablero de indicadores** (Jefatura, Auditor y Comprador) con filtro de periodo: situación actual (por asignar, en gestión, pendientes y atrasadas), monto aprobado vs. comprometido en OC, entregas a tiempo, recepciones no conformes, tiempos promedio de cada etapa y gráficos por mes, área, categoría, proveedor y comprador.
 - Los indicadores se calculan **con los permisos de quien consulta**: Jefatura y Auditor ven toda la empresa; el comprador, solo lo suyo; el Administrador, nada de compras.
-- **Reportes para Excel** (CSV con `;` y decimales con coma): solicitudes, órdenes de compra, líneas de OC, recepciones y proveedores. Cada descarga queda en auditoría y las celdas se protegen contra fórmulas maliciosas.
+- **Reportes en Excel (.xlsx) con formato**: el *Reporte completo de compras* trae una hoja Resumen (indicadores, barras por área, categoría, centro de costo, solicitante, proveedor y comprador) y hojas de solicitudes, órdenes de compra, líneas de OC, recepciones y proveedores, cada una como tabla con filtros, totales, encabezados fijos y colores por estado. Las hojas incluyen solicitante, centro de costo y categoría de compra. Cada descarga queda en auditoría y solo muestra lo que el usuario tiene permitido ver.
 
 ## Estructura
 

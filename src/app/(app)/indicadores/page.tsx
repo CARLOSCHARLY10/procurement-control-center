@@ -50,10 +50,10 @@ export default async function PaginaIndicadores({ searchParams }: PageProps<"/in
     { nombre: "Año anterior", desde: `${Number(hoy.slice(0, 4)) - 1}-01-01`, hasta: `${Number(hoy.slice(0, 4)) - 1}-12-31` },
   ];
   const reportes = [
-    { tipo: "solicitudes", nombre: "Solicitudes", detalle: "Enviadas en el periodo, con estado, área, montos y fechas" },
-    { tipo: "ordenes", nombre: "Órdenes de compra", detalle: "Emitidas en el periodo, con proveedor, comprador y fechas" },
-    { tipo: "lineas-oc", nombre: "Detalle de líneas de OC", detalle: "Productos, cantidades y precios de las OC del periodo" },
-    { tipo: "recepciones", nombre: "Recepciones", detalle: "Registradas en el periodo, con conformidad" },
+    { tipo: "solicitudes", nombre: "Solicitudes", detalle: "Con solicitante, área, centro de costo, categoría, montos y tiempos" },
+    { tipo: "ordenes", nombre: "Órdenes de compra", detalle: "Con solicitante, centro de costo, categoría, proveedor y situación de entrega" },
+    { tipo: "lineas-oc", nombre: "Detalle de líneas de OC", detalle: "Productos, cantidades y precios, con solicitante y centro de costo" },
+    { tipo: "recepciones", nombre: "Recepciones", detalle: "Con conformidad, solicitante, centro de costo y categoría" },
     { tipo: "proveedores", nombre: "Proveedores", detalle: "Listado completo (no depende del periodo)" },
   ];
 
@@ -126,8 +126,15 @@ export default async function PaginaIndicadores({ searchParams }: PageProps<"/in
             {veTodo && <Tarjeta titulo="Monto en OC por comprador"><BarrasHorizontales datos={i.por_comprador.map((d) => ({ ...d, monto: Number(d.monto) }))} columna="Comprador" /></Tarjeta>}
           </div>
 
-          <Tarjeta titulo="Reportes para Excel">
-            <p className="mb-4 text-sm text-slate-600">Descargue la información del periodo seleccionado. El archivo se abre directamente en Excel. Cada descarga queda registrada en auditoría.</p>
+          <Tarjeta titulo="Reportes en Excel">
+            <a href={`/reportes/completo?${q}`} className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-5 py-4 hover:border-blue-400">
+              <span>
+                <span className="block text-base font-semibold text-blue-900">⬇ Reporte completo de compras (.xlsx)</span>
+                <span className="block text-sm text-blue-900/80">Hoja Resumen con indicadores y desgloses con barras (área, categoría, centro de costo, solicitante, proveedor y comprador), más todas las hojas de detalle con filtros y totales.</span>
+              </span>
+              <span className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white">Descargar</span>
+            </a>
+            <p className="mb-3 text-sm text-slate-600">O descargue una sola hoja del periodo seleccionado. Cada descarga queda registrada en auditoría.</p>
             <ul className="grid gap-3 sm:grid-cols-2">
               {reportes.map((r) => (
                 <li key={r.tipo}>
