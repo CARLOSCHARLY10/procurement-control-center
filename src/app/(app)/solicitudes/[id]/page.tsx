@@ -1,3 +1,4 @@
+import { TIPOS_COMPRA } from "@/lib/plazos";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -84,6 +85,7 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
               <div><dt className="text-slate-500">Centro de costo</dt><dd>{(s.centro as { codigo: string; nombre: string } | null)?.codigo} · {(s.centro as { nombre: string } | null)?.nombre}</dd></div>
               <div><dt className="text-slate-500">Categoría</dt><dd>{(s.categoria as { nombre: string } | null)?.nombre}</dd></div>
               <div><dt className="text-slate-500">Fecha requerida</dt><dd>{s.fecha_requerida}</dd></div>
+              {s.tipo_compra && <div><dt className="text-slate-500">Tipo de compra</dt><dd>{TIPOS_COMPRA[s.tipo_compra as keyof typeof TIPOS_COMPRA]}</dd></div>}
               <div>
                 <dt className="text-slate-500">Prioridad</dt>
                 <dd>

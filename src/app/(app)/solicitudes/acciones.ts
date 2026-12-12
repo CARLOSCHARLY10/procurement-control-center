@@ -37,6 +37,7 @@ const esquemaSolicitud = z.object({
   requiere_capacitacion: marca,
   normas_requisitos: opcional(1000),
   contacto_tecnico: opcional(200),
+  tipo_compra: z.union([z.literal("").transform(() => null), z.enum(["RECURRENTE", "NO_RECURRENTE"])]).optional().transform((v) => v ?? null),
   criterio_prioridad_id: z.union([z.literal("").transform(() => null), z.uuid()]).optional().transform((v) => v ?? null),
   justificacion_urgencia: opcional(2000),
   impacto_no_compra: opcional(1000),

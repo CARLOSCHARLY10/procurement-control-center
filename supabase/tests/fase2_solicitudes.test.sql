@@ -48,7 +48,7 @@ create function pg_temp.ficha(p uuid) returns void language sql security definer
   update public.solicitudes
      set descripcion = descripcion || ' para la operación diaria del área',
          especificaciones = 'Especificaciones técnicas detalladas del bien', criterios_aceptacion = 'Se acepta si cumple lo especificado',
-         lugar_entrega = 'Bodega central', fecha_requerida = greatest(fecha_requerida, (now() at time zone 'America/Guayaquil')::date + 45)
+         lugar_entrega = 'Bodega central', tipo_compra = coalesce(tipo_compra, 'NO_RECURRENTE'), fecha_requerida = greatest(fecha_requerida, (now() at time zone 'America/Guayaquil')::date + 45)
    where id = p;
 $f$;
 

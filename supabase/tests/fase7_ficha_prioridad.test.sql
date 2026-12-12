@@ -1,14 +1,15 @@
 -- Pruebas: ficha técnica, criterios de prioridad y tiempos de compra (pgTAP)
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(29);
 
 insert into public.areas (id, codigo, nombre) values ('70000000-0000-0000-0000-00000000000a', 'T7-A', 'Área T7');
 insert into public.centros_costo (id, codigo, nombre, area_id) values
   ('71000000-0000-0000-0000-00000000000a', 'T7-CC', 'CC T7', '70000000-0000-0000-0000-00000000000a');
-insert into public.categorias_compra (id, nombre, dias_atencion) values
-  ('72000000-0000-0000-0000-000000000001', 'T7 Suministros', null),
-  ('72000000-0000-0000-0000-000000000002', 'T7 Importaciones', 30);
+insert into public.categorias_compra (id, nombre, dias_atencion, tipo_compra_defecto) values
+  ('72000000-0000-0000-0000-000000000001', 'T7 Suministros', null, null),
+  ('72000000-0000-0000-0000-000000000002', 'T7 Importaciones', 30, null),
+  ('72000000-0000-0000-0000-000000000003', 'T7 Útiles de oficina', null, 'RECURRENTE');
 insert into auth.users (id, email, raw_user_meta_data, aud, role) values
   ('73000000-0000-0000-0000-000000000001', 'sol@t7.local',  '{"nombre_completo":"Sol"}',  'authenticated', 'authenticated'),
   ('73000000-0000-0000-0000-000000000002', 'apr@t7.local',  '{"nombre_completo":"Apr"}',  'authenticated', 'authenticated'),
@@ -33,10 +34,14 @@ create function pg_temp.criterio(p_prioridad text) returns uuid language sql as 
 select is(app.sumar_dias_habiles('2026-12-11', 1), '2026-12-14'::date, 'Un día hábil después del viernes es el lunes');
 select is(app.sumar_dias_habiles('2026-12-14', 5), '2026-12-21'::date, 'Cinco días hábiles saltan el fin de semana');
 select pg_temp.como('73000000-0000-0000-0000-000000000001');
-select is(public.fecha_minima_compra('72000000-0000-0000-0000-000000000001', 'MEDIA'), app.sumar_dias_habiles(pg_temp.hoy(), 15),
-          'Prioridad Media: 15 días hábiles');
-select is(public.dias_compra('72000000-0000-0000-0000-000000000002', 'MEDIA'), 30, 'Una categoría con plazo propio mayor lo impone en Media');
-select is(public.dias_compra('72000000-0000-0000-0000-000000000002', 'URGENTE'), 3, 'La urgencia no espera el plazo de la categoría');
+select is(public.fecha_minima_compra('72000000-0000-0000-0000-000000000001', 'MEDIA', 'NO_RECURRENTE'), app.sumar_dias_habiles(pg_temp.hoy(), 15),
+          'No recurrente: 15 días hábiles');
+select is(public.dias_compra('72000000-0000-0000-0000-000000000001', 'MEDIA', 'RECURRENTE'), 7, 'Recurrente: 7 días hábiles');
+select is(public.dias_compra('72000000-0000-0000-0000-000000000001', 'ALTA', 'RECURRENTE'), 7, 'Alta no cambia el plazo: lo da el tipo de compra');
+select is(public.dias_compra('72000000-0000-0000-0000-000000000001', 'URGENTE', 'NO_RECURRENTE'), 2, 'Urgente: 2 días hábiles, manda sobre el tipo');
+select is(public.dias_compra('72000000-0000-0000-0000-000000000003', 'MEDIA', null), 7, 'Sin tipo elegido se usa el de la categoría');
+select is(public.dias_compra('72000000-0000-0000-0000-000000000002', 'MEDIA', 'RECURRENTE'), 30, 'Una categoría con plazo propio mayor lo impone');
+select is(public.dias_compra('72000000-0000-0000-0000-000000000002', 'URGENTE', 'RECURRENTE'), 2, 'La urgencia no espera el plazo de la categoría');
 
 -- ---------------------------------------------------------------------------
 -- 2. Ficha técnica obligatoria al enviar
@@ -59,11 +64,14 @@ update public.solicitudes set criterios_aceptacion = 'Certificado EN 374 y muest
  where id = '74000000-0000-0000-0000-000000000001';
 select throws_like($$select public.solicitud_enviar('74000000-0000-0000-0000-000000000001')$$, '%lugar de entrega%',
           'Sin lugar de entrega no se envía');
-update public.solicitudes set lugar_entrega = 'Bodega Guayaquil', fecha_requerida = pg_temp.hoy() + 3
+update public.solicitudes set lugar_entrega = 'Bodega Guayaquil' where id = '74000000-0000-0000-0000-000000000001';
+select throws_like($$select public.solicitud_enviar('74000000-0000-0000-0000-000000000001')$$, '%recurrente o no recurrente%',
+          'Debe indicar si la compra es recurrente');
+update public.solicitudes set tipo_compra = 'NO_RECURRENTE', fecha_requerida = pg_temp.hoy() + 3
  where id = '74000000-0000-0000-0000-000000000001';
 select throws_like($$select public.solicitud_enviar('74000000-0000-0000-0000-000000000001')$$, '%fecha más temprana posible%',
           'Una fecha antes del tiempo de compra no se acepta');
-update public.solicitudes set fecha_requerida = public.fecha_minima_compra(categoria_id, 'MEDIA')
+update public.solicitudes set fecha_requerida = public.fecha_minima_compra(categoria_id, 'MEDIA', 'NO_RECURRENTE')
  where id = '74000000-0000-0000-0000-000000000001';
 select lives_ok($$select public.solicitud_enviar('74000000-0000-0000-0000-000000000001')$$, 'Con la ficha completa y fecha real se envía');
 select is((select fecha_minima from public.solicitudes where id = '74000000-0000-0000-0000-000000000001'),
@@ -73,10 +81,10 @@ select is((select fecha_minima from public.solicitudes where id = '74000000-0000
 -- 3. Prioridad Alta y Urgente: criterio, justificación, impacto y respaldo
 -- ---------------------------------------------------------------------------
 insert into public.solicitudes (id, centro_costo_id, categoria_id, titulo, descripcion, fecha_requerida, prioridad,
-                                especificaciones, criterios_aceptacion, lugar_entrega)
+                                especificaciones, criterios_aceptacion, lugar_entrega, tipo_compra)
 values ('74000000-0000-0000-0000-000000000002', '71000000-0000-0000-0000-00000000000a', '72000000-0000-0000-0000-000000000002',
-        'Repuesto bomba', 'Repuesto para la bomba principal de agua de la planta', pg_temp.hoy() + 15, 'ALTA',
-        'Sello mecánico 1.5 pulgadas compatible con bomba Grundfos CR32', 'Prueba de funcionamiento sin fugas', 'Planta Durán');
+        'Repuesto bomba', 'Repuesto para la bomba principal de agua de la planta', app.sumar_dias_habiles(pg_temp.hoy(), 30), 'ALTA',
+        'Sello mecánico 1.5 pulgadas compatible con bomba Grundfos CR32', 'Prueba de funcionamiento sin fugas', 'Planta Durán', 'RECURRENTE');
 insert into public.solicitud_lineas (solicitud_id, descripcion, cantidad, precio_estimado) values ('74000000-0000-0000-0000-000000000002', 'Sello', 2, 300);
 select throws_like($$select public.solicitud_enviar('74000000-0000-0000-0000-000000000002')$$, '%elija el criterio%',
           'Prioridad Alta exige elegir el criterio');
@@ -94,14 +102,14 @@ select throws_like($$select public.solicitud_enviar('74000000-0000-0000-0000-000
 update public.solicitudes set impacto_no_compra = 'Sin agua de proceso se detiene la línea 2'
  where id = '74000000-0000-0000-0000-000000000002';
 select lives_ok($$select public.solicitud_enviar('74000000-0000-0000-0000-000000000002')$$,
-          'Alta justificada se envía con 8 días hábiles aunque la categoría tarde 30');
+          'Alta justificada se envía respetando el plazo de la categoría');
 
 insert into public.solicitudes (id, centro_costo_id, categoria_id, titulo, descripcion, fecha_requerida, prioridad,
-                                especificaciones, criterios_aceptacion, lugar_entrega, criterio_prioridad_id, justificacion_urgencia, impacto_no_compra)
+                                especificaciones, criterios_aceptacion, lugar_entrega, criterio_prioridad_id, justificacion_urgencia, impacto_no_compra, tipo_compra)
 values ('74000000-0000-0000-0000-000000000003', '71000000-0000-0000-0000-00000000000a', '72000000-0000-0000-0000-000000000001',
-        'Extintores', 'Recarga de extintores vencidos detectados en inspección', pg_temp.hoy() + 7, 'URGENTE',
+        'Extintores', 'Recarga de extintores vencidos detectados en inspección', app.sumar_dias_habiles(pg_temp.hoy(), 2), 'URGENTE',
         'Recarga PQS 10 lb con certificado y etiqueta de inspección', 'Certificado de recarga por extintor', 'Oficinas matriz',
-        pg_temp.criterio('URGENTE'), 'Inspección del Cuerpo de Bomberos encontró 12 extintores vencidos; da 5 días', 'Multa y clausura del local');
+        pg_temp.criterio('URGENTE'), 'Inspección del Cuerpo de Bomberos encontró 12 extintores vencidos; da 5 días', 'Multa y clausura del local', 'NO_RECURRENTE');
 insert into public.solicitud_lineas (solicitud_id, descripcion, cantidad, precio_estimado) values ('74000000-0000-0000-0000-000000000003', 'Recarga', 12, 15);
 select throws_like($$select public.solicitud_enviar('74000000-0000-0000-0000-000000000003')$$, '%respaldo%',
           'Urgente exige documento de respaldo');
@@ -117,16 +125,16 @@ select lives_ok($$select public.solicitud_enviar('74000000-0000-0000-0000-000000
 -- ---------------------------------------------------------------------------
 select throws_ok($$insert into public.criterios_prioridad (prioridad, nombre) values ('URGENTE', 'Porque sí')$$, '42501', null,
           'El solicitante no crea criterios de prioridad');
-update public.plazos_compra set dias_habiles = 1 where prioridad = 'MEDIA';
-select is((select dias_habiles from public.plazos_compra where prioridad = 'MEDIA'), 15, 'El solicitante no cambia los plazos');
+update public.plazos_compra set dias_habiles = 1 where prioridad = 'NO_RECURRENTE';
+select is((select dias_habiles from public.plazos_compra where prioridad = 'NO_RECURRENTE'), 15, 'El solicitante no cambia los plazos');
 select pg_temp.como('73000000-0000-0000-0000-000000000005');
-update public.plazos_compra set dias_habiles = 12 where prioridad = 'MEDIA';
-select is((select dias_habiles from public.plazos_compra where prioridad = 'MEDIA'), 12, 'La Jefatura ajusta el plazo de Media');
+update public.plazos_compra set dias_habiles = 12 where prioridad = 'NO_RECURRENTE';
+select is((select dias_habiles from public.plazos_compra where prioridad = 'NO_RECURRENTE'), 12, 'La Jefatura ajusta el plazo de no recurrentes');
 select lives_ok($$insert into public.criterios_prioridad (prioridad, nombre) values ('ALTA', 'Lanzamiento comercial con fecha pública')$$,
           'La Jefatura agrega criterios');
 reset role;
 set local role anon;
-select throws_ok($$select public.fecha_minima_compra('72000000-0000-0000-0000-000000000001', 'MEDIA')$$, '42501', null,
+select throws_ok($$select public.fecha_minima_compra('72000000-0000-0000-0000-000000000001', 'MEDIA', 'RECURRENTE')$$, '42501', null,
           'Un visitante anónimo no consulta plazos');
 
 select * from finish();

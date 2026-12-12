@@ -6,7 +6,7 @@ import type { CategoriaFicha, CriterioPrioridad, Plazo } from "@/lib/plazos";
 export async function catalogosSolicitud(supabase: SupabaseClient) {
   const [{ data: centros }, { data: categorias }, { data: plazos }, { data: criterios }] = await Promise.all([
     supabase.from("centros_costo").select("id, codigo, nombre, areas(nombre)").eq("activo", true).order("codigo"),
-    supabase.from("categorias_compra").select("id, nombre, dias_atencion, guia_ficha").eq("activo", true).order("nombre"),
+    supabase.from("categorias_compra").select("id, nombre, dias_atencion, guia_ficha, tipo_compra_defecto").eq("activo", true).order("nombre"),
     supabase.from("plazos_compra").select("prioridad, dias_habiles, descripcion"),
     supabase.from("criterios_prioridad").select("id, prioridad, nombre, descripcion").eq("activo", true).order("orden").order("nombre"),
   ]);
@@ -22,4 +22,4 @@ export async function catalogosSolicitud(supabase: SupabaseClient) {
 }
 
 export const CAMPOS_FICHA =
-  "alcance, especificaciones, criterios_aceptacion, lugar_entrega, marca_referencia, acepta_equivalentes, garantia_requerida, requiere_instalacion, requiere_capacitacion, normas_requisitos, contacto_tecnico, criterio_prioridad_id, justificacion_urgencia, impacto_no_compra";
+  "tipo_compra, alcance, especificaciones, criterios_aceptacion, lugar_entrega, marca_referencia, acepta_equivalentes, garantia_requerida, requiere_instalacion, requiere_capacitacion, normas_requisitos, contacto_tecnico, criterio_prioridad_id, justificacion_urgencia, impacto_no_compra";

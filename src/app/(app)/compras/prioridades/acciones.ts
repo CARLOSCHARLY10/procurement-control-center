@@ -6,13 +6,14 @@ import { crearClienteServidor } from "@/lib/supabase/server";
 import { mensajeError, type EstadoFormulario } from "@/lib/formulario";
 
 const PRIORIDAD = z.enum(["BAJA", "MEDIA", "ALTA", "URGENTE"]);
+const NOMBRE_PLAZO: Record<string, string> = { URGENTE: "Urgente", RECURRENTE: "Recurrente", NO_RECURRENTE: "No recurrente" };
 
 export async function guardarPlazos(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
   await exigirRol(["JEFATURA"]);
   const supabase = await crearClienteServidor();
-  for (const p of PRIORIDAD.options) {
+  for (const p of ["URGENTE", "RECURRENTE", "NO_RECURRENTE"]) {
     const dias = z.coerce.number().int("Use días enteros").min(1, "Mínimo 1 día").max(180, "Máximo 180 días").safeParse(formData.get(`dias_${p}`));
-    if (!dias.success) return { mensaje: `${p}: ${dias.error.issues[0].message}` };
+    if (!dias.success) return { mensaje: `${NOMBRE_PLAZO[p]}: ${dias.error.issues[0].message}` };
     const { error } = await supabase.from("plazos_compra").update({ dias_habiles: dias.data }).eq("prioridad", p);
     if (error) return { mensaje: mensajeError(error) };
   }

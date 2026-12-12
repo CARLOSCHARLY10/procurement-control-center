@@ -3,6 +3,7 @@ import { useActionState } from "react";
 import { Aviso, Campo, Entrada, Selector } from "@/components/ui";
 import { BotonEnvio } from "@/components/BotonEnvio";
 import { PRIORIDADES } from "@/lib/solicitudes";
+import { NOMBRE_PLAZO } from "@/lib/plazos";
 import { guardarCriterioPrioridad, guardarPlazos } from "./acciones";
 
 export function Plazos({ plazos }: { plazos: { prioridad: string; dias_habiles: number }[] }) {
@@ -10,9 +11,9 @@ export function Plazos({ plazos }: { plazos: { prioridad: string; dias_habiles: 
   return (
     <form action={accion} className="space-y-3">
       {estado?.mensaje && <Aviso tipo={estado.ok ? "exito" : "error"}>{estado.mensaje}</Aviso>}
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-3">
         {plazos.map((p) => (
-          <Campo key={p.prioridad} etiqueta={`${PRIORIDADES[p.prioridad as keyof typeof PRIORIDADES]} (días hábiles)`}>
+          <Campo key={p.prioridad} etiqueta={`${NOMBRE_PLAZO[p.prioridad] ?? p.prioridad} (días hábiles)`}>
             <Entrada name={`dias_${p.prioridad}`} type="number" min={1} max={180} defaultValue={p.dias_habiles} required />
           </Campo>
         ))}
