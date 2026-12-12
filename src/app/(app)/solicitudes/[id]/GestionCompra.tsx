@@ -2,7 +2,7 @@ import Link from "next/link";
 import { tieneAlguno, type Sesion } from "@/lib/auth";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { dinero, hoyEcuador } from "@/lib/solicitudes";
-import { ESTADOS_COMPROMETIDOS, ESTADOS_OC, type EstadoOC } from "@/lib/compras";
+import { ESTADOS_COMPROMETIDOS, ESTADOS_OC, VALIDACION_TECNICA, type EstadoOC, type ValidacionTecnica } from "@/lib/compras";
 import { Celda, Etiqueta, Tabla, Tarjeta } from "@/components/ui";
 import { Adjuntos } from "@/components/Adjuntos";
 import { descartarCotizacion } from "@/app/(app)/compras/acciones";
@@ -12,6 +12,8 @@ type Solicitud = { id: string; estado: string; comprador_id: string | null; soli
 type Cotizacion = {
   id: string; numero_proveedor: string | null; fecha: string; validez_hasta: string | null; monto: number; moneda: string;
   plazo_entrega_dias: number | null; condiciones_pago: string | null; observaciones: string | null; seleccionada: boolean; activo: boolean;
+  precio_inicial: number | null; garantia: string | null; especificaciones: string | null; exclusiones: string | null;
+  validacion_tecnica: ValidacionTecnica; adjudicada: boolean;
   proveedor: { razon_social: string } | null;
 };
 
@@ -30,7 +32,7 @@ export async function GestionCompra({ s, sesion }: { s: Solicitud; sesion: Sesio
     esJefatura ? supabase.rpc("compradores_disponibles") : Promise.resolve({ data: [] }),
     esJefatura ? supabase.from("categorias_compra").select("comprador_defecto_id").eq("id", s.categoria_id).maybeSingle() : Promise.resolve({ data: null }),
     veCotizaciones
-      ? supabase.from("cotizaciones").select("id, numero_proveedor, fecha, validez_hasta, monto, moneda, plazo_entrega_dias, condiciones_pago, observaciones, seleccionada, activo, proveedor:proveedores(razon_social)").eq("solicitud_id", s.id).order("monto")
+      ? supabase.from("cotizaciones").select("id, numero_proveedor, fecha, validez_hasta, monto, moneda, plazo_entrega_dias, condiciones_pago, observaciones, seleccionada, activo, precio_inicial, garantia, especificaciones, exclusiones, validacion_tecnica, adjudicada, proveedor:proveedores(razon_social)").eq("solicitud_id", s.id).order("monto")
       : Promise.resolve({ data: [] }),
     supabase.from("ordenes_compra").select("id, codigo, estado, monto_total, moneda, proveedor:proveedores(razon_social)").eq("solicitud_id", s.id).order("creado_en"),
     gestiona ? supabase.from("proveedores").select("id, razon_social, identificacion").eq("activo", true).order("razon_social") : Promise.resolve({ data: [] }),
@@ -61,7 +63,12 @@ export async function GestionCompra({ s, sesion }: { s: Solicitud; sesion: Sesio
       </Tarjeta>
 
       {veCotizaciones && s.estado !== "APROBADA" && (
-        <Tarjeta titulo="Cotizaciones">
+        <Tarjeta
+          titulo="Cotizaciones"
+          acciones={cots.some((c) => c.activo) && (
+            <Link href={`/compras/comparativo/${s.id}`} className="inline-flex rounded-lg border border-blue-300 bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-800 hover:bg-blue-100">Cuadro comparativo</Link>
+          )}
+        >
           <div className="space-y-4">
             {cots.length ? cots.map((c) => (
               <div key={c.id} className={`rounded-lg border p-3 text-sm ${c.activo ? "border-slate-200" : "border-slate-100 bg-slate-50 opacity-70"}`}>
@@ -70,12 +77,21 @@ export async function GestionCompra({ s, sesion }: { s: Solicitud; sesion: Sesio
                     <p className="font-medium">{c.proveedor?.razon_social}</p>
                     <p className="text-xs text-slate-500">
                       {[c.numero_proveedor && `N.º ${c.numero_proveedor}`, `Fecha ${c.fecha}`, c.validez_hasta && `válida hasta ${c.validez_hasta}`,
-                        c.plazo_entrega_dias != null && `entrega en ${c.plazo_entrega_dias} días`, c.condiciones_pago].filter(Boolean).join(" · ")}
+                        c.plazo_entrega_dias != null && `entrega en ${c.plazo_entrega_dias} días`, c.condiciones_pago, c.garantia && `garantía ${c.garantia}`].filter(Boolean).join(" · ")}
                     </p>
+                    {c.especificaciones && <p className="mt-1 text-slate-700"><span className="text-slate-500">Especificaciones:</span> {c.especificaciones}</p>}
+                    {c.exclusiones && <p className="mt-1 text-slate-700"><span className="text-slate-500">Exclusiones:</span> {c.exclusiones}</p>}
                     {c.observaciones && <p className="mt-1 text-slate-700">{c.observaciones}</p>}
                   </div>
                   <div className="text-right">
                     <p className="font-semibold">{dinero(c.monto, c.moneda)}</p>
+                    {c.precio_inicial != null && Number(c.precio_inicial) !== Number(c.monto) && (
+                      <p className="text-xs text-slate-500">Oferta inicial {dinero(c.precio_inicial, c.moneda)}</p>
+                    )}
+                    <div className="mt-1 flex flex-wrap justify-end gap-1">
+                      {c.activo && <Etiqueta color={VALIDACION_TECNICA[c.validacion_tecnica].color}>{VALIDACION_TECNICA[c.validacion_tecnica].etiqueta}</Etiqueta>}
+                      {c.adjudicada && <Etiqueta color="azul">Adjudicada</Etiqueta>}
+                    </div>
                     {c.seleccionada && <Etiqueta color="verde">Seleccionada</Etiqueta>}
                     {!c.activo && <Etiqueta>Descartada</Etiqueta>}
                   </div>

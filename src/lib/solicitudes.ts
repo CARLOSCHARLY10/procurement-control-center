@@ -38,6 +38,8 @@ export const ACCIONES_HISTORIAL: Record<string, string> = {
   CERRAR_AUTOMATICO: "Cerrada automáticamente (todo recibido)",
   EMITIR: "Orden de compra emitida",
   ENVIAR_APROBACION: "Enviada a aprobación de Jefatura (excede lo aprobado)",
+  ADJUDICAR: "Oferta adjudicada",
+  RETIRAR_ADJUDICACION: "Adjudicación retirada",
 };
 
 export function accionHistorial(accion: string) {

@@ -71,6 +71,15 @@ Plataforma web para gestionar solicitudes de compra, órdenes de compra, aprobac
 - Los indicadores se calculan **con los permisos de quien consulta**: Jefatura y Auditor ven toda la empresa; el comprador, solo lo suyo; el Administrador, nada de compras.
 - **Reportes en Excel (.xlsx) con formato**: el *Reporte completo de compras* trae una hoja Resumen (indicadores, barras por área, categoría, centro de costo, solicitante, proveedor y comprador) y hojas de solicitudes, órdenes de compra, líneas de OC, recepciones y proveedores, cada una como tabla con filtros, totales, encabezados fijos y colores por estado. Las hojas incluyen solicitante, centro de costo y categoría de compra. Cada descarga queda en auditoría y solo muestra lo que el usuario tiene permitido ver.
 
+
+## Qué incluye la Fase 6
+
+- **Cuadro comparativo** por solicitud (Gestión de compras → solicitud → *Cuadro comparativo*): ofertas lado a lado con monto, diferencia vs. mejor precio, oferta inicial y descuento, plazo, garantía, pago, especificaciones y exclusiones; el mejor valor de cada fila en verde. Se descarga en Excel.
+- **Matriz de evaluación** con criterios y pesos configurables (la Jefatura mantiene el catálogo en *Criterios de evaluación*; el comprador ajusta los pesos de cada solicitud, que deben sumar 100). Precio y plazo se puntúan solos; los demás de 0 a 10.
+- **Validación técnica del área**: el solicitante o el Aprobador del área marca cada oferta como *Cumple* / *No cumple* viendo especificaciones, **sin ver precios**. Las que no cumplen quedan fuera del ranking.
+- **Adjudicación** por el comprador asignado, solo de ofertas que *Cumplen*, con justificación obligatoria (queda registrado el puesto que tenía en el ranking). La nueva OC parte de la oferta adjudicada.
+- **Ahorros** por OC emitida: negociado (oferta inicial − precio final), frente al presupuesto, frente al precio histórico y **realizado** (según lo recibido), con evidencia adjunta. Sin doble conteo: una ficha por OC y la suma de presupuestos no puede pasar lo aprobado. La Jefatura valida o rechaza (nunca quien lo registró). Página *Ahorros* con indicadores y hoja de Ahorros en el reporte Excel.
+
 ## Estructura
 
 ```
@@ -112,7 +121,7 @@ Los correos locales se ven en http://127.0.0.1:54324 (Mailpit).
 ## Pruebas
 
 ```bash
-npx supabase test db   # 195 pruebas de seguridad de la base de datos (RLS, roles, auditoría, solicitudes, aprobaciones, compras, adjuntos y recepción)
+npx supabase test db   # 245 pruebas de seguridad de la base de datos (RLS, roles, auditoría, solicitudes, aprobaciones, compras, adjuntos, recepción, comparador y ahorros)
 npm run lint
 npm run build
 ```

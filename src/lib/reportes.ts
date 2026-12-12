@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ESTADOS_SOLICITUD, PRIORIDADES } from "@/lib/solicitudes";
 import { ESTADOS_OC, TIPOS_IDENTIFICACION } from "@/lib/compras";
 import { limites } from "@/lib/periodo";
+import type { Comparativo } from "@/lib/comparativo";
 
 /*
  * Reportes de compras en Excel (.xlsx) con formato: hoja Resumen con indicadores
@@ -239,6 +240,28 @@ const COLUMNAS = {
     { titulo: "Ciudad", ancho: 14, valor: (f) => t(f.ciudad) },
     { titulo: "Estado", ancho: 10, valor: (f) => (f.activo ? "Activo" : "Inactivo") },
   ] as Columna[],
+  ahorros: [
+    { titulo: "OC", ancho: 18, valor: (f) => t(f.oc_codigo) },
+    { titulo: "Solicitud", ancho: 18, valor: (f) => t(f.solicitud_codigo) },
+    { titulo: "Proveedor", ancho: 28, valor: (f) => t(f.proveedor) },
+    { titulo: "Comprador", ancho: 22, valor: (f) => t(f.comprador) },
+    { titulo: "Área", ancho: 18, valor: (f) => t(f.area) },
+    { titulo: "Categoría de compra", ancho: 20, valor: (f) => t(f.categoria) },
+    { titulo: "Emitida", ancho: 12, formato: FECHA, valor: (f) => fechaHora(f.emitida_en) },
+    { titulo: "Presupuesto", ancho: 15, formato: MONEDA, total: "sum", valor: (f) => n(f.presupuesto) },
+    { titulo: "Precio inicial", ancho: 15, formato: MONEDA, total: "sum", valor: (f) => n(f.precio_inicial) },
+    { titulo: "Precio final (OC)", ancho: 15, formato: MONEDA, total: "sum", valor: (f) => n(f.precio_final) },
+    { titulo: "Precio histórico", ancho: 15, formato: MONEDA, valor: (f) => n(f.precio_historico) },
+    { titulo: "Mejor oferta que cumple", ancho: 15, formato: MONEDA, valor: (f) => n(f.mejor_oferta) },
+    { titulo: "Ahorro negociado", ancho: 15, formato: MONEDA, total: "sum", valor: (f) => n(f.ahorro_negociado) },
+    { titulo: "% ahorro negociado", ancho: 11, formato: "0.0%", valor: (f) => (n(f.precio_inicial) ? Number(f.ahorro_negociado) / Number(f.precio_inicial) : null) },
+    { titulo: "Ahorro vs. presupuesto", ancho: 15, formato: MONEDA, total: "sum", valor: (f) => n(f.ahorro_presupuesto) },
+    { titulo: "Ahorro vs. histórico", ancho: 15, formato: MONEDA, total: "sum", valor: (f) => n(f.ahorro_historico) },
+    { titulo: "Recibido", ancho: 15, formato: MONEDA, total: "sum", valor: (f) => n(f.monto_recibido) },
+    { titulo: "Ahorro realizado", ancho: 15, formato: MONEDA, total: "sum", valor: (f) => n(f.ahorro_realizado) },
+    { titulo: "Estado", ancho: 12, valor: (f) => ({ REGISTRADO: "Por validar", VALIDADO: "Validado" } as Record<string, string>)[t(f.estado)] ?? t(f.estado) },
+    { titulo: "Justificación", ancho: 40, valor: (f) => t(f.justificacion) },
+  ] as Columna[],
 };
 
 function situacionEntrega(f: Fila): string {
@@ -374,7 +397,7 @@ function hojaResumen(libro: ExcelJS.Workbook, subtitulo: string, ind: Indicadore
 // -----------------------------------------------------------------------------
 // Libro completo o por hoja
 // -----------------------------------------------------------------------------
-export const REPORTES = ["completo", "solicitudes", "ordenes", "lineas-oc", "recepciones", "proveedores"] as const;
+export const REPORTES = ["completo", "solicitudes", "ordenes", "lineas-oc", "recepciones", "ahorros", "proveedores"] as const;
 export type TipoReporte = (typeof REPORTES)[number];
 
 const NOMBRES: Record<Exclude<TipoReporte, "completo">, { hoja: string; titulo: string; resaltar?: { columna: number; rojo?: string[]; verde?: string[] } }> = {
@@ -382,11 +405,12 @@ const NOMBRES: Record<Exclude<TipoReporte, "completo">, { hoja: string; titulo: 
   ordenes: { hoja: "Órdenes de compra", titulo: "Órdenes de compra", resaltar: { columna: 19, rojo: ["Atrasada", "con atraso", "saldo"], verde: ["a tiempo", "En plazo"] } },
   "lineas-oc": { hoja: "Líneas de OC", titulo: "Detalle de líneas de órdenes de compra" },
   recepciones: { hoja: "Recepciones", titulo: "Recepciones", resaltar: { columna: 10, rojo: ["No conforme"], verde: ["Conforme"] } },
+  ahorros: { hoja: "Ahorros", titulo: "Ahorros por orden de compra", resaltar: { columna: 19, verde: ["Validado"] } },
   proveedores: { hoja: "Proveedores", titulo: "Proveedores", resaltar: { columna: 9, rojo: ["Inactivo"] } },
 };
 
 export async function generarReporte(supabase: SupabaseClient, tipo: TipoReporte, desde: string, hasta: string, usuario: string) {
-  const hojas = new Set<string>(tipo === "completo" ? ["resumen", "solicitudes", "ordenes", "lineas-oc", "recepciones", "proveedores"] : [tipo]);
+  const hojas = new Set<string>(tipo === "completo" ? ["resumen", "solicitudes", "ordenes", "lineas-oc", "recepciones", "ahorros", "proveedores"] : [tipo]);
   const datos = await leer(supabase, desde, hasta, hojas);
   const libro = new ExcelJS.Workbook();
   libro.creator = "Procurement Control Center · Grupo Consenso";
@@ -399,8 +423,14 @@ export async function generarReporte(supabase: SupabaseClient, tipo: TipoReporte
     const { data } = await supabase.rpc("indicadores_compras", { p_desde: desde, p_hasta: hasta });
     hojaResumen(libro, subtitulo, data as Indicadores | null, datos.ordenes);
   }
+  let ahorros: Fila[] = [];
+  if (hojas.has("ahorros")) {
+    const { data, error } = await supabase.rpc("ahorros_detalle", { p_desde: desde, p_hasta: hasta });
+    if (error) throw new Error("No se pudo leer la información");
+    ahorros = (data ?? []) as Fila[];
+  }
   const fuentes: Record<Exclude<TipoReporte, "completo">, Fila[]> = {
-    solicitudes: datos.solicitudes, ordenes: datos.ordenes, "lineas-oc": datos.lineas, recepciones: datos.recepciones, proveedores: datos.proveedores,
+    solicitudes: datos.solicitudes, ordenes: datos.ordenes, "lineas-oc": datos.lineas, recepciones: datos.recepciones, ahorros, proveedores: datos.proveedores,
   };
   let filas = 0;
   for (const k of Object.keys(NOMBRES) as Exclude<TipoReporte, "completo">[]) {
@@ -412,4 +442,102 @@ export async function generarReporte(supabase: SupabaseClient, tipo: TipoReporte
   }
   const buffer = await libro.xlsx.writeBuffer();
   return { buffer: Buffer.from(buffer), filas };
+}
+
+// -----------------------------------------------------------------------------
+// Cuadro comparativo de una solicitud (ofertas en columnas)
+// -----------------------------------------------------------------------------
+export async function generarComparativo(datos: Comparativo, usuario: string) {
+  const { solicitud: s, ofertas, criterios, puntaje } = datos;
+  const libro = new ExcelJS.Workbook();
+  libro.creator = "Procurement Control Center · Grupo Consenso";
+  libro.created = new Date();
+  const ws = libro.addWorksheet("Cuadro comparativo", {
+    properties: { tabColor: { argb: AZUL } },
+    views: [{ showGridLines: false, state: "frozen", xSplit: 1, ySplit: 5 }],
+    pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 },
+  });
+  const generado = new Intl.DateTimeFormat("es-EC", { timeZone: "America/Guayaquil", dateStyle: "short", timeStyle: "short" }).format(new Date());
+  const columnas = ofertas.length + 1;
+  encabezadoHoja(ws, `Cuadro comparativo · ${t(s.codigo)}`,
+    `${t(s.titulo)} · Aprobado USD ${Number(s.monto_estimado).toLocaleString("es-EC", { minimumFractionDigits: 2 })} · Generado el ${generado} por ${usuario}`, columnas);
+  ws.getColumn(1).width = 30;
+  ofertas.forEach((_, i) => { ws.getColumn(i + 2).width = 30; });
+
+  const borde: Partial<ExcelJS.Borders> = { bottom: { style: "thin", color: { argb: "FFE2E8F0" } } };
+  const cab = ws.getRow(5);
+  cab.getCell(1).value = "Concepto";
+  ofertas.forEach((o, i) => { cab.getCell(i + 2).value = o.proveedor + (o.adjudicada ? "  ★ Adjudicada" : ""); });
+  cab.eachCell((c) => {
+    c.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: AZUL } };
+    c.alignment = { wrapText: true, vertical: "middle" };
+  });
+  cab.height = 30;
+
+  const validas = ofertas.filter((o) => o.validacion !== "NO_CUMPLE");
+  const minMonto = validas.length ? Math.min(...validas.map((o) => o.monto)) : null;
+  const plazos = validas.map((o) => o.plazo).filter((p): p is number => p != null);
+  const minPlazo = plazos.length ? Math.min(...plazos) : null;
+  let fila = 6;
+  const agregar = (etiqueta: string, valores: unknown[], opciones: { formato?: string; mejor?: (i: number) => boolean; seccion?: boolean } = {}) => {
+    const row = ws.getRow(fila++);
+    row.getCell(1).value = etiqueta;
+    row.getCell(1).font = { bold: true, color: { argb: opciones.seccion ? AZUL : "FF334155" } };
+    valores.forEach((v, i) => {
+      const c = row.getCell(i + 2);
+      c.value = (v ?? "") as ExcelJS.CellValue;
+      if (opciones.formato) c.numFmt = opciones.formato;
+      c.alignment = { wrapText: true, vertical: "top" };
+      if (opciones.mejor?.(i)) {
+        c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: VERDE_CLARO } };
+        c.font = { bold: true, color: { argb: VERDE } };
+      }
+      if (ofertas[i].validacion === "NO_CUMPLE" && !opciones.seccion) c.font = { ...(c.font ?? {}), color: { argb: GRIS } };
+    });
+    row.eachCell({ includeEmpty: true }, (c) => { c.border = borde; });
+    return row;
+  };
+  agregar("RUC / Identificación", ofertas.map((o) => o.ruc));
+  agregar("Monto ofertado", ofertas.map((o) => o.monto), { formato: MONEDA, mejor: (i) => validas.length > 1 && ofertas[i].monto === minMonto && ofertas[i].validacion !== "NO_CUMPLE" });
+  agregar("Diferencia vs. mejor precio", ofertas.map((o) => (minMonto ? (o.monto - minMonto) / minMonto : null)), { formato: "0.0%" });
+  agregar("Oferta inicial", ofertas.map((o) => o.precio_inicial), { formato: MONEDA });
+  agregar("Descuento negociado", ofertas.map((o) => (o.precio_inicial && o.precio_inicial > o.monto ? o.precio_inicial - o.monto : null)), { formato: MONEDA });
+  agregar("Plazo de entrega (días)", ofertas.map((o) => o.plazo), { mejor: (i) => plazos.length > 1 && ofertas[i].plazo === minPlazo && ofertas[i].validacion !== "NO_CUMPLE" });
+  agregar("Garantía", ofertas.map((o) => o.garantia));
+  agregar("Condiciones de pago", ofertas.map((o) => o.condiciones_pago));
+  agregar("Válida hasta", ofertas.map((o) => fecha(o.validez_hasta)), { formato: FECHA });
+  agregar("Especificaciones", ofertas.map((o) => o.especificaciones));
+  agregar("Exclusiones / diferencias", ofertas.map((o) => o.exclusiones));
+  agregar("Validación técnica del área", ofertas.map((o) => ({ PENDIENTE: "Pendiente", CUMPLE: "Cumple", NO_CUMPLE: "No cumple" })[o.validacion]
+    + (o.validacion_comentario ? `: ${o.validacion_comentario}` : "")));
+  fila++;
+  agregar("PUNTAJES (0 a 10)", ofertas.map(() => ""), { seccion: true });
+  for (const c of criterios.filter((x) => x.peso > 0)) {
+    agregar(`${c.nombre} (${c.peso} %)`, ofertas.map((o) => (o.validacion === "NO_CUMPLE" ? null : puntaje(o.id, c.id) ?? 0)), { formato: "0.00" });
+  }
+  const total = agregar("Puntaje ponderado", ofertas.map((o) => o.total), { formato: "0.00" });
+  total.getCell(1).font = { bold: true, size: 12 };
+  total.eachCell({ includeEmpty: true }, (c) => { c.border = { top: { style: "medium", color: { argb: AZUL } } }; });
+  if (ofertas.length) {
+    const letra = (i: number) => ws.getColumn(i).letter;
+    ws.addConditionalFormatting({
+      ref: `${letra(2)}${total.number}:${letra(ofertas.length + 1)}${total.number}`,
+      rules: [{ type: "dataBar", priority: 1, cfvo: [{ type: "num", value: 0 }, { type: "num", value: 10 }], color: { argb: "FF257DE0" }, gradient: false } as unknown as ExcelJS.ConditionalFormattingRule],
+    });
+  }
+  agregar("Puesto en el ranking", ofertas.map((o) => (o.validacion === "NO_CUMPLE" ? "Excluida (no cumple)" : o.posicion)));
+  fila++;
+  const adjudicadas = ofertas.filter((o) => o.adjudicada);
+  agregar("Adjudicación", ofertas.map((o) => (o.adjudicada ? `Adjudicada: ${t(o.justificacion)}` : "")), { seccion: true });
+  fila++;
+  ws.mergeCells(fila, 1, fila, Math.max(columnas, 4));
+  const nota = ws.getCell(fila, 1);
+  nota.value = `En verde, el mejor valor de cada fila. Precio y plazo se puntúan solos (la mejor oferta obtiene 10). `
+    + `El puntaje no reemplaza la validación técnica del área ni la decisión de adjudicación.${adjudicadas.length ? "" : " Aún no hay oferta adjudicada."}`;
+  nota.font = { italic: true, size: 9, color: { argb: GRIS } };
+  nota.alignment = { wrapText: true };
+  ws.getRow(fila).height = 28;
+  const buffer = await libro.xlsx.writeBuffer();
+  return Buffer.from(buffer);
 }

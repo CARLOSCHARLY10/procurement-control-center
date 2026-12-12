@@ -13,6 +13,7 @@ import { Adjuntos } from "@/components/Adjuntos";
 import { Aviso, Celda, Etiqueta, Tabla, Tarjeta } from "@/components/ui";
 import { AnularOC, BotonImprimir, DecidirOC, EmitirOC } from "./AccionesOC";
 import { CerrarOC, RegistrarRecepcion, RegistrarSeguimiento } from "./FormulariosEntrega";
+import { AhorroOC } from "./AhorroOC";
 
 export const metadata: Metadata = { title: "Orden de compra" };
 
@@ -196,6 +197,15 @@ export default async function FichaOC({ params, searchParams }: PageProps<"/orde
           <Tarjeta titulo="Documentos adjuntos">
             <Adjuntos entidad="OC" registroId={id} pagina={`/ordenes/${id}`} usuarioId={sesion.usuarioId} puedeAdjuntar={esComprador && !["ANULADA", "CERRADA"].includes(estado)} />
           </Tarjeta>
+
+          {["EMITIDA", "RECEPCION_PARCIAL", "RECIBIDA", "CERRADA"].includes(estado) && sol && (esComprador || tieneAlguno(sesion, ["JEFATURA", "AUDITOR"])) && (
+            <div className="print:hidden">
+              <AhorroOC
+                ocId={id} solicitudId={sol.id} montoAprobado={Number(sol.monto_estimado)} montoOC={Number(oc.monto_total)}
+                cotizacionId={oc.cotizacion_id} esComprador={esComprador} esJefatura={tieneAlguno(sesion, ["JEFATURA"])} usuarioId={sesion.usuarioId}
+              />
+            </div>
+          )}
 
           <Tarjeta titulo="Historial">
             {historial?.length ? (

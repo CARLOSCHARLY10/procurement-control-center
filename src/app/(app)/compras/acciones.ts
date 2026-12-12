@@ -29,6 +29,10 @@ const esquemaCotizacion = z.object({
   plazo_entrega_dias: z.union([z.literal("").transform(() => null), z.coerce.number().int().min(0).max(3650)]),
   condiciones_pago: opcional(200),
   observaciones: opcional(2000),
+  precio_inicial: z.union([z.literal("").transform(() => null), z.coerce.number().positive("El precio inicial debe ser mayor que cero").max(1e11)]),
+  garantia: opcional(300),
+  especificaciones: opcional(2000),
+  exclusiones: opcional(1000),
 });
 
 export async function guardarCotizacion(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {

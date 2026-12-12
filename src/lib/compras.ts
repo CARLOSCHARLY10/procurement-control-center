@@ -62,11 +62,32 @@ export const TIPOS_ARCHIVO: Record<string, string> = {
   "text/csv": "CSV",
 };
 export const TAMANO_MAXIMO = 10 * 1024 * 1024;
-export const ENTIDADES_ADJUNTO = ["SOLICITUD", "COTIZACION", "OC", "RECEPCION"] as const;
+export const ENTIDADES_ADJUNTO = ["SOLICITUD", "COTIZACION", "OC", "RECEPCION", "AHORRO"] as const;
 export type EntidadAdjunto = (typeof ENTIDADES_ADJUNTO)[number];
 
 export function tamanoLegible(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+export const VALIDACION_TECNICA = {
+  PENDIENTE: { etiqueta: "Validación pendiente", color: "gris" },
+  CUMPLE: { etiqueta: "Cumple", color: "verde" },
+  NO_CUMPLE: { etiqueta: "No cumple", color: "rojo" },
+} as const;
+export type ValidacionTecnica = keyof typeof VALIDACION_TECNICA;
+
+export const ESTADOS_AHORRO = {
+  REGISTRADO: { etiqueta: "Por validar", color: "azul" },
+  VALIDADO: { etiqueta: "Validado", color: "verde" },
+  RECHAZADO: { etiqueta: "Rechazado", color: "rojo" },
+} as const;
+export type EstadoAhorro = keyof typeof ESTADOS_AHORRO;
+
+export const TIPOS_CRITERIO = { PRECIO: "Automático (precio)", PLAZO: "Automático (plazo)", MANUAL: "Puntaje manual 0-10" } as const;
+export type TipoCriterio = keyof typeof TIPOS_CRITERIO;
+
+export function porcentaje(parte: number, total: number) {
+  return total ? `${((parte / total) * 100).toLocaleString("es-EC", { maximumFractionDigits: 1 })} %` : "—";
 }

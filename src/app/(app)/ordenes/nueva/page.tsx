@@ -22,7 +22,12 @@ export default async function NuevaOC({ searchParams }: PageProps<"/ordenes/nuev
     return <Aviso tipo="error">Solo el comprador asignado puede crear órdenes de compra para esta solicitud.</Aviso>;
   }
   const supabase = await crearClienteServidor();
-  const { data: lineas } = await supabase.from("solicitud_lineas").select("id, descripcion, cantidad, unidad, precio_estimado").eq("solicitud_id", sid).order("orden");
+  const [{ data: lineas }, { data: adjudicadas }] = await Promise.all([
+    supabase.from("solicitud_lineas").select("id, descripcion, cantidad, unidad, precio_estimado").eq("solicitud_id", sid).order("orden"),
+    supabase.from("cotizaciones").select("id, proveedor_id, condiciones_pago").eq("solicitud_id", sid).eq("adjudicada", true).eq("activo", true),
+  ]);
+  // Si hay una sola oferta adjudicada, la OC parte de ella
+  const adj = adjudicadas?.length === 1 ? adjudicadas[0] : null;
 
   return (
     <>
@@ -31,7 +36,8 @@ export default async function NuevaOC({ searchParams }: PageProps<"/ordenes/nuev
       {!proveedores.length && <div className="mb-4"><Aviso tipo="error">No hay proveedores activos. Regístrelos en <Link href="/proveedores" className="underline">Proveedores</Link>.</Aviso></div>}
       <FormularioOC
         inicial={{
-          solicitud_id: sid, proveedor_id: "", cotizacion_id: "", fecha_entrega: "", lugar_entrega: "", condiciones_pago: "", observaciones: "",
+          solicitud_id: sid, proveedor_id: adj?.proveedor_id ?? "", cotizacion_id: adj?.id ?? "", fecha_entrega: "", lugar_entrega: "",
+          condiciones_pago: adj?.condiciones_pago ?? "", observaciones: "",
           lineas: (lineas ?? []).map((l) => ({ solicitud_linea_id: l.id, descripcion: l.descripcion, cantidad: String(Number(l.cantidad)), unidad: l.unidad, precio_unitario: String(Number(l.precio_estimado)) })),
         }}
         proveedores={proveedores}

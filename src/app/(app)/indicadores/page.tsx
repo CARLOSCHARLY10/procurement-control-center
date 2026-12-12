@@ -54,6 +54,7 @@ export default async function PaginaIndicadores({ searchParams }: PageProps<"/in
     { tipo: "ordenes", nombre: "Órdenes de compra", detalle: "Con solicitante, centro de costo, categoría, proveedor y situación de entrega" },
     { tipo: "lineas-oc", nombre: "Detalle de líneas de OC", detalle: "Productos, cantidades y precios, con solicitante y centro de costo" },
     { tipo: "recepciones", nombre: "Recepciones", detalle: "Con conformidad, solicitante, centro de costo y categoría" },
+    { tipo: "ahorros", nombre: "Ahorros", detalle: "Negociado, vs. presupuesto, vs. histórico y realizado por OC" },
     { tipo: "proveedores", nombre: "Proveedores", detalle: "Listado completo (no depende del periodo)" },
   ];
 

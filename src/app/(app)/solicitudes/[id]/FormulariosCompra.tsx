@@ -6,6 +6,7 @@ import { Aviso, Campo, Entrada, Selector } from "@/components/ui";
 import { BotonEnvio } from "@/components/BotonEnvio";
 
 type Opcion = { id: string; nombre: string };
+const claseTexto = "block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20";
 
 export function AsignarComprador({ id, compradores, actual }: { id: string; compradores: Opcion[]; actual: string }) {
   const [estado, accion] = useActionState(asignarComprador, null);
@@ -48,7 +49,15 @@ export function NuevaCotizacion({ solicitudId, proveedores, hoy }: { solicitudId
         <Campo etiqueta="Válida hasta"><Entrada name="validez_hasta" type="date" /></Campo>
         <Campo etiqueta="Plazo de entrega (días)"><Entrada name="plazo_entrega_dias" type="number" min="0" max="3650" /></Campo>
         <Campo etiqueta="Condiciones de pago"><Entrada name="condiciones_pago" maxLength={200} placeholder="Ej.: 30 días" /></Campo>
+        <Campo etiqueta="Precio inicial ofertado (USD)" ayuda="Primera oferta, antes de negociar. Vacío = igual al monto."><Entrada name="precio_inicial" type="number" min="0.01" step="0.01" /></Campo>
+        <Campo etiqueta="Garantía"><Entrada name="garantia" maxLength={300} placeholder="Ej.: 2 años en sitio" /></Campo>
         <Campo etiqueta="Observaciones"><Entrada name="observaciones" maxLength={2000} /></Campo>
+        <div className="sm:col-span-3">
+          <Campo etiqueta="Especificaciones técnicas ofertadas" ayuda="El área solicitante las revisará para la validación técnica (no ve precios)."><textarea name="especificaciones" rows={2} maxLength={2000} className={claseTexto} /></Campo>
+        </div>
+        <div className="sm:col-span-3">
+          <Campo etiqueta="Exclusiones o diferencias"><textarea name="exclusiones" rows={2} maxLength={1000} className={claseTexto} placeholder="Lo que la oferta no incluye" /></Campo>
+        </div>
       </div>
       <BotonEnvio>Registrar cotización</BotonEnvio>
     </form>

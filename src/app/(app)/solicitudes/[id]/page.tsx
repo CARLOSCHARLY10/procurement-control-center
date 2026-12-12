@@ -11,6 +11,7 @@ import { EstadoSolicitud } from "@/components/EstadoSolicitud";
 import { Aviso, Celda, Etiqueta, Tabla, Tarjeta } from "@/components/ui";
 import { Anular, Decidir, Duplicar, Enviar } from "./AccionesSolicitud";
 import { GestionCompra } from "./GestionCompra";
+import { ValidacionTecnica } from "./ValidacionTecnica";
 import { Adjuntos } from "@/components/Adjuntos";
 
 export const metadata: Metadata = { title: "Ficha de solicitud" };
@@ -105,6 +106,10 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
           <Tarjeta titulo="Documentos adjuntos">
             <Adjuntos entidad="SOLICITUD" registroId={id} pagina={`/solicitudes/${id}`} usuarioId={sesion.usuarioId} puedeAdjuntar={puedeAdjuntar} />
           </Tarjeta>
+
+          {s.estado === "EN_GESTION" && s.comprador_id !== sesion.usuarioId && (esSolicitante || tieneAlguno(sesion, ["APROBADOR"])) && (
+            <ValidacionTecnica solicitudId={id} puedeValidar />
+          )}
 
           <GestionCompra s={s} sesion={sesion} />
 
