@@ -6,6 +6,7 @@ import { exigirSesion } from "@/lib/auth";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { mensajeError, type EstadoFormulario } from "@/lib/formulario";
 import { hoyEcuador, PRIORIDADES, type Prioridad } from "@/lib/solicitudes";
+import { CAMPOS_FICHA } from "@/lib/ficha";
 
 const esquemaLinea = z.object({
   descripcion: z.string().trim().min(2, "Describa cada línea").max(500),
@@ -14,14 +15,31 @@ const esquemaLinea = z.object({
   precio_estimado: z.coerce.number().min(0, "El precio no puede ser negativo").max(1e11),
 });
 
+const opcional = (max: number) => z.string().trim().max(max).optional().transform((v) => (v ? v : null));
+const marca = z.string().optional().transform((v) => v === "1");
+
 const esquemaSolicitud = z.object({
   id: z.uuid().optional().or(z.literal("").transform(() => undefined)),
   titulo: z.string().trim().min(3, "El título debe tener al menos 3 caracteres").max(150),
-  descripcion: z.string().trim().min(3, "Describa la necesidad y su justificación").max(4000),
+  descripcion: z.string().trim().min(3, "Describa la necesidad").max(4000),
   centro_costo_id: z.uuid("Seleccione un centro de costo"),
   categoria_id: z.uuid("Seleccione una categoría"),
   fecha_requerida: z.iso.date("Indique la fecha requerida"),
   prioridad: z.enum(Object.keys(PRIORIDADES) as [Prioridad, ...Prioridad[]]),
+  alcance: opcional(3000),
+  especificaciones: opcional(4000),
+  criterios_aceptacion: opcional(2000),
+  lugar_entrega: opcional(300),
+  marca_referencia: opcional(300),
+  acepta_equivalentes: marca,
+  garantia_requerida: opcional(300),
+  requiere_instalacion: marca,
+  requiere_capacitacion: marca,
+  normas_requisitos: opcional(1000),
+  contacto_tecnico: opcional(200),
+  criterio_prioridad_id: z.union([z.literal("").transform(() => null), z.uuid()]).optional().transform((v) => v ?? null),
+  justificacion_urgencia: opcional(2000),
+  impacto_no_compra: opcional(1000),
   lineas: z
     .string()
     .transform((t, ctx) => {
@@ -125,7 +143,7 @@ export async function duplicarSolicitud(_: EstadoFormulario, formData: FormData)
   const supabase = await crearClienteServidor();
   const { data: original } = await supabase
     .from("solicitudes")
-    .select("solicitante_id, estado, centro_costo_id, categoria_id, titulo, descripcion, fecha_requerida, prioridad")
+    .select(`solicitante_id, estado, centro_costo_id, categoria_id, titulo, descripcion, fecha_requerida, prioridad, ${CAMPOS_FICHA}`)
     .eq("id", sid.data)
     .maybeSingle();
   if (!original || original.solicitante_id !== sesion.usuarioId || !["ANULADA", "RECHAZADA"].includes(original.estado)) {
@@ -142,6 +160,7 @@ export async function duplicarSolicitud(_: EstadoFormulario, formData: FormData)
   const { data: nueva, error } = await supabase
     .from("solicitudes")
     .insert({
+      ...Object.fromEntries(CAMPOS_FICHA.split(", ").map((k) => [k, (original as Record<string, unknown>)[k]])),
       centro_costo_id: original.centro_costo_id,
       categoria_id: original.categoria_id,
       titulo: original.titulo,

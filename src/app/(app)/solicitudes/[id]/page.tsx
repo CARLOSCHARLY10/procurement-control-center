@@ -12,6 +12,7 @@ import { Aviso, Celda, Etiqueta, Tabla, Tarjeta } from "@/components/ui";
 import { Anular, Decidir, Duplicar, Enviar } from "./AccionesSolicitud";
 import { GestionCompra } from "./GestionCompra";
 import { ValidacionTecnica } from "./ValidacionTecnica";
+import { FichaTecnica } from "./FichaTecnica";
 import { Adjuntos } from "@/components/Adjuntos";
 
 export const metadata: Metadata = { title: "Ficha de solicitud" };
@@ -38,7 +39,7 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
   const [{ data: s }, { data: lineas }, { data: aprobaciones }, { data: historial }, { data: pendientes }] = await Promise.all([
     supabase
       .from("solicitudes")
-      .select("*, solicitante:perfiles!solicitudes_solicitante_id_fkey(nombre_completo, email), area:areas(nombre), centro:centros_costo(codigo, nombre), categoria:categorias_compra(nombre)")
+      .select("*, solicitante:perfiles!solicitudes_solicitante_id_fkey(nombre_completo, email), area:areas(nombre), centro:centros_costo(codigo, nombre), categoria:categorias_compra(nombre), criterio:criterios_prioridad(nombre)")
       .eq("id", id)
       .maybeSingle(),
     supabase.from("solicitud_lineas").select("id, orden, descripcion, cantidad, unidad, precio_estimado, subtotal").eq("solicitud_id", id).order("orden"),
@@ -83,11 +84,26 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
               <div><dt className="text-slate-500">Centro de costo</dt><dd>{(s.centro as { codigo: string; nombre: string } | null)?.codigo} · {(s.centro as { nombre: string } | null)?.nombre}</dd></div>
               <div><dt className="text-slate-500">Categoría</dt><dd>{(s.categoria as { nombre: string } | null)?.nombre}</dd></div>
               <div><dt className="text-slate-500">Fecha requerida</dt><dd>{s.fecha_requerida}</dd></div>
-              <div><dt className="text-slate-500">Prioridad</dt><dd>{PRIORIDADES[s.prioridad as Prioridad]}</dd></div>
+              <div>
+                <dt className="text-slate-500">Prioridad</dt>
+                <dd>
+                  <Etiqueta color={s.prioridad === "URGENTE" ? "rojo" : s.prioridad === "ALTA" ? "azul" : "gris"}>{PRIORIDADES[s.prioridad as Prioridad]}</Etiqueta>
+                  {(s.criterio as { nombre: string } | null)?.nombre && <span className="block text-xs text-slate-600">{(s.criterio as { nombre: string }).nombre}</span>}
+                </dd>
+              </div>
               <div><dt className="text-slate-500">Monto estimado</dt><dd className="font-semibold">{dinero(s.monto_estimado, s.moneda)}</dd></div>
-              <div className="sm:col-span-2"><dt className="text-slate-500">Descripción y justificación</dt><dd className="whitespace-pre-line">{s.descripcion}</dd></div>
+              {s.fecha_minima && <div><dt className="text-slate-500">Fecha mínima de compra</dt><dd>{s.fecha_minima}</dd></div>}
             </dl>
+            {(s.justificacion_urgencia || s.impacto_no_compra) && (
+              <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+                <p className="font-medium text-amber-900">Justificación de la urgencia</p>
+                {s.justificacion_urgencia && <p className="mt-1 whitespace-pre-line text-slate-800">{s.justificacion_urgencia}</p>}
+                {s.impacto_no_compra && <p className="mt-1 text-slate-800"><span className="text-slate-600">Si no llega a tiempo:</span> {s.impacto_no_compra}</p>}
+              </div>
+            )}
           </Tarjeta>
+
+          <FichaTecnica s={s} />
 
           <Tarjeta titulo="Líneas">
             <Tabla columnas={["#", "Descripción", "Cantidad", "Precio unit.", "Subtotal"]} vacio={!lineas?.length}>

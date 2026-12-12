@@ -10,7 +10,7 @@ import { cambiarEstadoCatalogo, guardarCatalogo } from "../acciones-catalogos";
 export const metadata: Metadata = { title: "Categorías de compra" };
 
 type Categoria = {
-  id: string; nombre: string; descripcion: string | null; dias_atencion: number | null; activo: boolean;
+  id: string; nombre: string; descripcion: string | null; dias_atencion: number | null; guia_ficha: string | null; activo: boolean;
   comprador_defecto_id: string | null; comprador: { nombre_completo: string } | null;
 };
 
@@ -21,7 +21,7 @@ export default async function PaginaCategorias() {
   const [{ data }, { data: compradores }] = await Promise.all([
     supabase
       .from("categorias_compra")
-      .select("id, nombre, descripcion, dias_atencion, activo, comprador_defecto_id, comprador:perfiles!categorias_compra_comprador_defecto_id_fkey(nombre_completo)")
+      .select("id, nombre, descripcion, dias_atencion, guia_ficha, activo, comprador_defecto_id, comprador:perfiles!categorias_compra_comprador_defecto_id_fkey(nombre_completo)")
       .order("activo", { ascending: false })
       .order("nombre"),
     // Usuarios activos con rol Comprador (vista permitida al administrador por RLS)
@@ -41,7 +41,7 @@ export default async function PaginaCategorias() {
       <Encabezado titulo="Categorías de compra" descripcion="Clasifican los requerimientos y permiten proponer un comprador y un plazo de atención." />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          <Tabla columnas={esAdmin ? ["Nombre", "Comprador por defecto", "Días de atención", "Estado", ""] : ["Nombre", "Comprador por defecto", "Días de atención", "Estado"]} vacio={!categorias.length}>
+          <Tabla columnas={esAdmin ? ["Nombre", "Comprador por defecto", "Días hábiles de compra", "Estado", ""] : ["Nombre", "Comprador por defecto", "Días hábiles de compra", "Estado"]} vacio={!categorias.length}>
             {categorias.map((c) => (
               <tr key={c.id}>
                 <Celda>
@@ -54,7 +54,8 @@ export default async function PaginaCategorias() {
                           <Campo etiqueta="Nombre"><Entrada name="nombre" defaultValue={c.nombre} required /></Campo>
                           <Campo etiqueta="Descripción"><Entrada name="descripcion" defaultValue={c.descripcion ?? ""} /></Campo>
                           <Campo etiqueta="Comprador por defecto"><Selector name="comprador_defecto_id" defaultValue={c.comprador_defecto_id ?? ""}>{opciones}</Selector></Campo>
-                          <Campo etiqueta="Días de atención esperados"><Entrada name="dias_atencion" type="number" min={1} max={365} defaultValue={c.dias_atencion ?? ""} /></Campo>
+                          <Campo etiqueta="Días hábiles de compra" ayuda="Solo si esta categoría tarda más que el plazo estándar (p. ej. importaciones)."><Entrada name="dias_atencion" type="number" min={1} max={365} defaultValue={c.dias_atencion ?? ""} /></Campo>
+                          <Campo etiqueta="Guía para la ficha técnica" ayuda="Qué debe detallar el solicitante en esta categoría."><Entrada name="guia_ficha" maxLength={1000} defaultValue={c.guia_ficha ?? ""} /></Campo>
                         </FormularioCatalogo>
                       </div>
                     </details>
@@ -75,7 +76,8 @@ export default async function PaginaCategorias() {
               <Campo etiqueta="Nombre" ayuda="Ejemplo: Tecnología, Servicios generales"><Entrada name="nombre" required maxLength={120} /></Campo>
               <Campo etiqueta="Descripción"><Entrada name="descripcion" maxLength={500} /></Campo>
               <Campo etiqueta="Comprador por defecto"><Selector name="comprador_defecto_id" defaultValue="">{opciones}</Selector></Campo>
-              <Campo etiqueta="Días de atención esperados"><Entrada name="dias_atencion" type="number" min={1} max={365} /></Campo>
+              <Campo etiqueta="Días hábiles de compra" ayuda="Solo si tarda más que el plazo estándar."><Entrada name="dias_atencion" type="number" min={1} max={365} /></Campo>
+              <Campo etiqueta="Guía para la ficha técnica" ayuda="Ej.: Tecnología: procesador, memoria, almacenamiento, sistema operativo, garantía en sitio."><Entrada name="guia_ficha" maxLength={1000} /></Campo>
             </FormularioCatalogo>
           </Tarjeta>
         )}

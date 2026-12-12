@@ -80,6 +80,13 @@ Plataforma web para gestionar solicitudes de compra, órdenes de compra, aprobac
 - **Adjudicación** por el comprador asignado, solo de ofertas que *Cumplen*, con justificación obligatoria (queda registrado el puesto que tenía en el ranking). La nueva OC parte de la oferta adjudicada.
 - **Ahorros** por OC emitida: negociado (oferta inicial − precio final), frente al presupuesto, frente al precio histórico y **realizado** (según lo recibido), con evidencia adjunta. Sin doble conteo: una ficha por OC y la suma de presupuestos no puede pasar lo aprobado. La Jefatura valida o rechaza (nunca quien lo registró). Página *Ahorros* con indicadores y hoja de Ahorros en el reporte Excel.
 
+
+## Ficha técnica, prioridades y tiempos de compra
+
+- **Ficha técnica guiada** en la solicitud: necesidad, especificaciones, alcance, marca de referencia (y si acepta equivalentes), criterios de aceptación, garantía, normas, instalación/capacitación, lugar de entrega y contacto técnico. Necesidad, especificaciones, criterios de aceptación y lugar de entrega son obligatorios para enviar. Cada categoría puede tener su propia guía.
+- **Prioridad con criterios objetivos** (*Prioridades y tiempos*): Alta y Urgente exigen elegir el criterio, justificar con hechos y explicar el impacto de no comprar; Urgente exige además un documento de respaldo. Reemplaza el correo de justificación de urgencia.
+- **Tiempos de compra** en días hábiles por prioridad (Urgente 3, Alta 8, Media 15, Baja 25, configurables por la Jefatura) y por categoría (p. ej. importaciones). El formulario muestra la fecha más temprana posible y la base de datos rechaza fechas anteriores.
+
 ## Estructura
 
 ```
@@ -121,7 +128,7 @@ Los correos locales se ven en http://127.0.0.1:54324 (Mailpit).
 ## Pruebas
 
 ```bash
-npx supabase test db   # 245 pruebas de seguridad de la base de datos (RLS, roles, auditoría, solicitudes, aprobaciones, compras, adjuntos, recepción, comparador y ahorros)
+npx supabase test db   # 269 pruebas de seguridad de la base de datos (RLS, roles, auditoría, solicitudes, aprobaciones, compras, adjuntos, recepción, comparador, ahorros, ficha técnica y prioridades)
 npm run lint
 npm run build
 ```

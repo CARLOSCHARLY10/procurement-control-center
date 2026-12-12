@@ -42,6 +42,16 @@ $$;
 -- Reglas existentes de otras pruebas no deben interferir
 update public.reglas_aprobacion set activo = false;
 
+
+-- Completa la ficha técnica obligatoria (Fase 6+) antes de enviar
+create function pg_temp.ficha(p uuid) returns void language sql security definer as $f$
+  update public.solicitudes
+     set descripcion = descripcion || ' para la operación diaria del área',
+         especificaciones = 'Especificaciones técnicas detalladas del bien', criterios_aceptacion = 'Se acepta si cumple lo especificado',
+         lugar_entrega = 'Bodega central', fecha_requerida = greatest(fecha_requerida, (now() at time zone 'America/Guayaquil')::date + 45)
+   where id = p;
+$f$;
+
 -- ---------------------------------------------------------------------------
 -- 1. Creación de borradores
 -- ---------------------------------------------------------------------------
@@ -103,6 +113,7 @@ select throws_ok($$select public.solicitud_enviar('24000000-0000-0000-0000-00000
 reset role;
 
 select pg_temp.como('23000000-0000-0000-0000-000000000001');
+select pg_temp.ficha('24000000-0000-0000-0000-000000000001');
 select matches(public.solicitud_enviar('24000000-0000-0000-0000-000000000001'), '^SOL-\d{4}-\d{6}$',
   'Al enviar se asigna un código único SOL-AAAA-NNNNNN');
 select is((select estado from public.solicitudes where id = '24000000-0000-0000-0000-000000000001'), 'EN_APROBACION',
@@ -175,6 +186,7 @@ values ('24000000-0000-0000-0000-000000000002', '21000000-0000-0000-0000-0000000
         'Servidor', 'Servidor de archivos', current_date + 15);
 insert into public.solicitud_lineas (solicitud_id, descripcion, cantidad, precio_estimado)
 values ('24000000-0000-0000-0000-000000000002', 'Servidor', 1, 5000);
+select pg_temp.ficha('24000000-0000-0000-0000-000000000002');
 select ok(public.solicitud_enviar('24000000-0000-0000-0000-000000000002') > (select codigo from public.solicitudes where id = '24000000-0000-0000-0000-000000000001'),
   'La segunda solicitud recibe el siguiente número');
 select is((select niveles_total from public.solicitudes where id = '24000000-0000-0000-0000-000000000002'), 2,
@@ -207,6 +219,7 @@ values ('24000000-0000-0000-0000-000000000003', '21000000-0000-0000-0000-0000000
         'Sillas', 'Sillas ergonómicas', current_date + 10);
 insert into public.solicitud_lineas (solicitud_id, descripcion, cantidad, precio_estimado)
 values ('24000000-0000-0000-0000-000000000003', 'Silla', 3, 100);
+select pg_temp.ficha('24000000-0000-0000-0000-000000000003');
 select lives_ok($$select public.solicitud_enviar('24000000-0000-0000-0000-000000000003')$$, 'Envía una tercera solicitud');
 reset role;
 select pg_temp.como('23000000-0000-0000-0000-000000000003');
@@ -225,6 +238,7 @@ select pg_temp.como('23000000-0000-0000-0000-000000000007');
 update public.reglas_aprobacion set activo = false;
 reset role;
 select pg_temp.como('23000000-0000-0000-0000-000000000002');
+select pg_temp.ficha('24000000-0000-0000-0000-000000000004');
 select throws_like($$select public.solicitud_enviar('24000000-0000-0000-0000-000000000004')$$, '%No hay un aprobador activo%',
   'No se puede enviar si el área no tiene aprobador configurado');
 select lives_ok($$select public.solicitud_anular('24000000-0000-0000-0000-000000000004', 'Ya no se necesita')$$,

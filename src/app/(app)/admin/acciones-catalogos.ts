@@ -28,6 +28,7 @@ const esquemas = {
     descripcion: textoOpcional,
     comprador_defecto_id: uuidOpcional,
     dias_atencion: z.union([z.literal("").transform(() => null), z.coerce.number().int().min(1).max(365)]),
+    guia_ficha: z.string().trim().max(1000).optional().transform((v) => (v ? v : null)),
   }),
 } as const;
 
