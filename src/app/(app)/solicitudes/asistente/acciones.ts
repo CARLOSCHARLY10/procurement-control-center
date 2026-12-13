@@ -5,7 +5,10 @@ import { exigirSesion } from "@/lib/auth";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { mensajeError } from "@/lib/formulario";
 import { hoyEcuador } from "@/lib/solicitudes";
-import { cabeceraDesde, lineasDesde, resumenRespuestas, revisar, type EstadoAsistente } from "@/lib/asistente/motor";
+import { cabeceraDesde, evaluarLicitacion, lineasDesde, montoTotal, resumenRespuestas, revisar, type EstadoAsistente } from "@/lib/asistente/motor";
+import { correoValido, dominioPermitido, dominiosConfigurados, informeSolicitud, MAX_CORREOS } from "@/lib/asistente/correo";
+import { EMPRESA } from "@/lib/asistente/catalogo";
+import { enviarCorreo } from "@/lib/correo-salida";
 
 const txt = (max: number) => z.string().max(max).default("");
 const esquema = z.object({
@@ -30,6 +33,8 @@ const esquema = z.object({
   apoyo_compras: z.array(z.string().max(40)).max(9), apoyo_confirmado: z.boolean(),
   estudio_mercado: z.boolean(), sin_intencion_compra: z.boolean(),
   pendientes: z.array(z.string().max(40)).max(10), descripcion_editada: z.string().max(4000).nullable(),
+  correos_informar: z.array(z.string().max(254).transform((c) => c.trim().toLowerCase()).pipe(z.email("Hay un correo no válido en «Personas a informar».")))
+    .max(MAX_CORREOS, `Puedes informar hasta ${MAX_CORREOS} personas.`).default([]),
 });
 
 type Resultado = { id?: string; codigo?: string; error?: string };
@@ -73,7 +78,7 @@ export async function guardarAsistente(estado: EstadoAsistente): Promise<Resulta
 
 /** Guarda y envía a aprobación. Si la base de datos rechaza el envío, el borrador queda guardado. */
 export async function enviarAsistente(estado: EstadoAsistente): Promise<Resultado> {
-  await exigirSesion();
+  const sesion = await exigirSesion();
   const r = await guardar({ ...estado, paso: 7 });
   if (r.error || !r.id) return r;
   // Misma revisión que ve el solicitante: no se envía con datos obligatorios incompletos o poco claros
@@ -82,9 +87,48 @@ export async function enviarAsistente(estado: EstadoAsistente): Promise<Resultad
   if (faltas.length) return { id: r.id, error: `Completa antes de enviar: ${faltas.map((h) => h.texto).join(" · ")}` };
   const supabase = await crearClienteServidor();
   const { data, error } = await supabase.rpc("solicitud_enviar", { p_id: r.id });
-  revalidatePath("/solicitudes");
+  // Sin revalidar ante un error: la pantalla del asistente debe conservar lo escrito y mostrar el motivo
   if (error) return { id: r.id, error: mensajeError(error) };
+  revalidatePath("/solicitudes");
+  // La solicitud ya quedó enviada: el aviso por correo nunca la revierte
+  try { await informarPorCorreo(r.id, data as string, esquema.parse(estado) as EstadoAsistente, sesion); } catch { /* queda sin registro de envío */ }
   return { id: r.id, codigo: data as string };
+}
+
+/**
+ * Envía el resumen a las personas a informar. Solo a correos corporativos: usuarios activos de la plataforma o
+ * dominios listados en CORREO_DOMINIOS_PERMITIDOS. Cada intento queda registrado en correos_resumen.
+ */
+async function informarPorCorreo(id: string, codigo: string, e: EstadoAsistente, sesion: Awaited<ReturnType<typeof exigirSesion>>) {
+  const correos = [...new Set((e.correos_informar ?? []).map((c) => correoValido(c)).filter((c): c is string => !!c))];
+  if (!correos.length) return;
+  const supabase = await crearClienteServidor();
+  const { data: usuarios } = await supabase.from("perfiles").select("email").eq("activo", true).in("email", correos);
+  const internos = new Set((usuarios ?? []).map((u) => String(u.email).toLowerCase()));
+  const dominios = dominiosConfigurados(process.env.CORREO_DOMINIOS_PERMITIDOS);
+  const permitidos = correos.filter((c) => internos.has(c) || dominioPermitido(c, dominios));
+  const rechazados = correos.filter((c) => !permitidos.includes(c));
+
+  const [{ data: cat }, { data: crit }, { data: area }, { count }] = await Promise.all([
+    e.categoria_id ? supabase.from("categorias_compra").select("nombre").eq("id", e.categoria_id).maybeSingle() : Promise.resolve({ data: null }),
+    e.criterio_prioridad_id ? supabase.from("criterios_prioridad").select("nombre").eq("id", e.criterio_prioridad_id).maybeSingle() : Promise.resolve({ data: null }),
+    sesion.perfil.area_id ? supabase.from("areas").select("nombre").eq("id", sesion.perfil.area_id).maybeSingle() : Promise.resolve({ data: null }),
+    supabase.from("adjuntos").select("id", { count: "exact", head: true }).eq("entidad", "SOLICITUD").eq("registro_id", id).eq("activo", true),
+  ]);
+  const sitio = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "");
+  const informe = informeSolicitud(e, {
+    codigo, empresa: EMPRESA, solicitante: sesion.perfil.nombre_completo, area: (area?.nombre as string | undefined) ?? null,
+    categoria: (cat?.nombre as string | undefined) ?? null, criterioUrgencia: (crit?.nombre as string | undefined) ?? null,
+    licitacion: evaluarLicitacion(e).motivo, total: montoTotal(e), adjuntos: count ?? 0,
+    url: sitio ? `${sitio}/solicitudes/${id}` : null, fechaEnvio: hoyEcuador().split("-").reverse().join("/"),
+  });
+  const resultado = permitidos.length
+    ? await enviarCorreo({ para: permitidos, asunto: informe.asunto, texto: informe.texto, html: informe.html })
+    : { estado: "SIN_DESTINATARIOS" as const };
+  await supabase.from("correos_resumen").insert({
+    solicitud_id: id, destinatarios: permitidos, rechazados, asunto: informe.asunto.slice(0, 200), estado: resultado.estado,
+    detalle: "detalle" in resultado ? resultado.detalle : rechazados.length ? "Correos no corporativos omitidos." : null,
+  });
 }
 
 export type AdjuntoAsistente = { id: string; nombre_archivo: string; tipo_mime: string; tamano_bytes: number; descripcion: string | null; tipo_documento: string | null; subido_en: string };

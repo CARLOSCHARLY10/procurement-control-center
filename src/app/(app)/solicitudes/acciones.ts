@@ -155,6 +155,15 @@ export async function anularSolicitud(_: EstadoFormulario, formData: FormData): 
 }
 
 /** Crea un borrador nuevo copiando una solicitud propia anulada o rechazada (la original no cambia). */
+/** Respuestas del asistente para un duplicado: sin el id original y con la fecha y la urgencia por revisar. */
+function duplicarRespuestas(r: unknown, hoy: string) {
+  const v = (r ?? {}) as { estado?: Record<string, unknown> };
+  const estado = { ...(v.estado ?? {}), paso: 2, correos_informar: [] as string[] } as Record<string, unknown>;
+  delete estado.id;
+  if (typeof estado.fecha_requerida === "string" && estado.fecha_requerida < hoy) estado.fecha_requerida = "";
+  return { ...v, estado };
+}
+
 export async function duplicarSolicitud(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
   const sesion = await exigirSesion();
   const sid = id.safeParse(formData.get("id"));
@@ -162,7 +171,7 @@ export async function duplicarSolicitud(_: EstadoFormulario, formData: FormData)
   const supabase = await crearClienteServidor();
   const { data: original } = await supabase
     .from("solicitudes")
-    .select(`solicitante_id, estado, centro_costo_id, categoria_id, titulo, descripcion, fecha_requerida, prioridad, ${CAMPOS_FICHA}`)
+    .select(`solicitante_id, estado, centro_costo_id, categoria_id, titulo, descripcion, fecha_requerida, prioridad, origen, respuestas_asistente, ${CAMPOS_FICHA}`)
     .eq("id", sid.data)
     .maybeSingle();
   if (!original || original.solicitante_id !== sesion.usuarioId || !["ANULADA", "RECHAZADA"].includes(original.estado)) {
@@ -186,6 +195,10 @@ export async function duplicarSolicitud(_: EstadoFormulario, formData: FormData)
       descripcion: original.descripcion,
       prioridad: original.prioridad,
       fecha_requerida: original.fecha_requerida < hoy ? hoy : original.fecha_requerida,
+      // Una solicitud del asistente se duplica como borrador del asistente (se retoma en la etapa 2)
+      ...(original.origen === "ASISTENTE" && original.respuestas_asistente
+        ? { origen: "ASISTENTE", asistente_paso: 2, respuestas_asistente: duplicarRespuestas(original.respuestas_asistente, hoy) }
+        : {}),
     })
     .select("id")
     .single();

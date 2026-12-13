@@ -7,17 +7,15 @@ import { Encabezado } from "@/components/Encabezado";
 import { hoyEcuador } from "@/lib/solicitudes";
 import { FormularioSolicitud, type DatosSolicitud } from "../../FormularioSolicitud";
 import { CAMPOS_FICHA, catalogosSolicitud } from "@/lib/ficha";
-import Link from "next/link";
 import { Asistente } from "../../asistente/Asistente";
 import { usuarioAsistente } from "../../asistente/datos";
 import { estadoInicial, type EstadoAsistente } from "@/lib/asistente/motor";
 
 export const metadata: Metadata = { title: "Editar solicitud" };
 
-export default async function EditarSolicitud({ params, searchParams }: PageProps<"/solicitudes/[id]/editar">) {
+export default async function EditarSolicitud({ params }: PageProps<"/solicitudes/[id]/editar">) {
   const sesion = await exigirSesion();
   const { id } = await params;
-  const { modo } = await searchParams;
   if (!z.uuid().safeParse(id).success) notFound();
   const supabase = await crearClienteServidor();
   const [{ data: s }, { data: lineas }, cat] = await Promise.all([
@@ -28,7 +26,9 @@ export default async function EditarSolicitud({ params, searchParams }: PageProp
   if (!s) notFound();
   if (s.estado !== "BORRADOR" || s.solicitante_id !== sesion.usuarioId) redirect(`/solicitudes/${id}`);
 
-  if (s.origen === "ASISTENTE" && modo !== "formulario") {
+  // Los borradores del asistente se continúan en el asistente; los creados antes con el formulario clásico
+  // (o duplicados de ellos) se siguen editando en ese formulario para no perder su información.
+  if (s.origen === "ASISTENTE") {
     const guardado = (s.respuestas_asistente as { estado?: Partial<EstadoAsistente> } | null)?.estado ?? {};
     const [usuario, { count }] = await Promise.all([
       usuarioAsistente(supabase, sesion),
@@ -36,8 +36,7 @@ export default async function EditarSolicitud({ params, searchParams }: PageProp
     ]);
     return (
       <>
-        <Encabezado titulo={`Continuar ${s.codigo ?? "borrador"}: ${s.titulo}`} descripcion="Retomas donde lo dejaste. El borrador se guarda en cada etapa."
-          acciones={<Link href={`/solicitudes/${id}/editar?modo=formulario`} className="text-sm text-blue-700 hover:underline">Usar el formulario completo</Link>} />
+        <Encabezado titulo={`Continuar ${s.codigo ?? "borrador"}: ${s.titulo}`} descripcion="Retomas donde lo dejaste. El borrador se guarda en cada etapa." />
         <Asistente {...cat} hoy={hoyEcuador()} usuario={usuario} adjuntosIniciales={count ?? 0}
           inicial={{ ...estadoInicial(), ...guardado, id, paso: s.asistente_paso ?? guardado.paso ?? 1 }} />
       </>
@@ -46,7 +45,7 @@ export default async function EditarSolicitud({ params, searchParams }: PageProp
 
   return (
     <>
-      <Encabezado titulo={`Editar ${s.codigo ?? "borrador"}`} />
+      <Encabezado titulo={`Editar ${s.codigo ?? "borrador"}`} descripcion="Este borrador se creó con el formulario anterior. Las solicitudes nuevas se registran con el asistente guiado." />
       <FormularioSolicitud
         {...cat}
         hoy={hoyEcuador()}

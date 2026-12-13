@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { NecesidadTipo } from "@/lib/asistente/catalogo";
-import { evaluarTexto, NOMBRE_NIVEL, plantillaPara, type CampoTexto, type NivelTexto } from "@/lib/asistente/calidad";
+import { componerPlantilla, evaluarTexto, NOMBRE_NIVEL, partesPlantilla, plantillaPara, type CampoTexto, type NivelTexto } from "@/lib/asistente/calidad";
 
 const COLOR: Record<NivelTexto, { barra: string; texto: string }> = {
   vacio: { barra: "bg-slate-300", texto: "text-slate-600" },
@@ -23,6 +23,34 @@ function useDiferido(valor: string, ms = 500) {
   return v;
 }
 
+/** Guía por partes: una casilla corta por cada espacio; arma el texto sin que haya que borrar nada. */
+function GuiaPorPartes({ plantilla, usar, cerrar }: { plantilla: string; usar: (v: string) => void; cerrar: () => void }) {
+  const partes = partesPlantilla(plantilla);
+  const huecos = partes.filter((p) => "etiqueta" in p);
+  const [valores, setValores] = useState<string[]>(() => huecos.map(() => ""));
+  const texto = componerPlantilla(partes, valores);
+  let i = 0;
+  const vista = partes.map((p) => ("texto" in p ? p.texto : (valores[i++] || "…"))).join("");
+  return (
+    <div className="space-y-2 rounded-lg border border-blue-200 bg-blue-50/50 p-3" data-guia>
+      <p className="text-xs font-medium text-blue-900">Responde estas preguntas cortas y armamos el texto por ti:</p>
+      {huecos.map((h, j) => "etiqueta" in h && (
+        <label key={j} className="block text-xs text-slate-700">
+          <span className="font-medium first-letter:uppercase">{h.etiqueta}</span>
+          <input aria-label={`Guía: ${h.etiqueta}`} className="mt-0.5 block w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm" maxLength={300}
+            placeholder={h.ejemplo ? `Ej.: ${h.ejemplo}` : undefined} value={valores[j]}
+            onChange={(x) => setValores((v) => v.map((y, k) => (k === j ? x.target.value : y)))} />
+        </label>
+      ))}
+      <p className="whitespace-pre-line text-xs text-slate-600"><span className="font-medium">Así quedará:</span> {vista}</p>
+      <div className="flex gap-3">
+        <button type="button" disabled={!texto} onClick={() => { usar(texto!); cerrar(); }} className="rounded-md bg-blue-700 px-3 py-1 text-xs font-medium text-white disabled:opacity-40">Usar este texto</button>
+        <button type="button" onClick={cerrar} className="text-xs text-slate-600 underline">Cancelar</button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Guía y control de calidad bajo un campo de texto libre: botón para escribir con una guía, indicador de calidad,
  * qué falta para que el texto sea claro y una redacción ordenada que el solicitante decide si aplica.
@@ -32,11 +60,13 @@ export function GuiaTexto({ valor, campo, necesidad = "", obligatorio = true, ap
   valor: string; campo: CampoTexto; necesidad?: NecesidadTipo | ""; obligatorio?: boolean; aplicar: (v: string) => void; compacto?: boolean;
 }) {
   const diferido = useDiferido(valor);
+  const [guia, setGuia] = useState(false);
   const plantilla = plantillaPara(campo, necesidad);
+  if (guia && plantilla) return <GuiaPorPartes plantilla={plantilla} usar={aplicar} cerrar={() => setGuia(false)} />;
   if (!valor.trim()) {
     if (!plantilla || compacto) return null;
     return (
-      <button type="button" onClick={() => aplicar(plantilla)} className="text-xs font-medium text-blue-700 hover:underline">
+      <button type="button" onClick={() => setGuia(true)} className="text-xs font-medium text-blue-700 hover:underline">
         ✍️ Escribir con una guía
       </button>
     );
@@ -67,12 +97,8 @@ export function GuiaTexto({ valor, campo, necesidad = "", obligatorio = true, ap
           <span className="block text-[11px] text-slate-500">Solo corrige espacios, mayúsculas, puntuación y abreviaturas. No agrega información.</span>
         </div>
       )}
-      {plantilla && (c.nivel === "general" || c.nivel === "ilegible" || c.nivel === "evasivo") && (
-        <details className="text-xs">
-          <summary className="cursor-pointer font-medium text-blue-700">Ver una guía para escribirlo</summary>
-          <p className="mt-1 whitespace-pre-line text-slate-700">{plantilla}</p>
-          <button type="button" className="mt-1 font-medium text-blue-700 underline" onClick={() => aplicar(plantilla)}>Reemplazar mi texto por la guía</button>
-        </details>
+      {plantilla && (c.nivel === "general" || c.nivel === "ilegible" || c.nivel === "evasivo" || c.nivel === "plantilla") && (
+        <button type="button" className="text-xs font-medium text-blue-700 underline" onClick={() => setGuia(true)}>✍️ Escribirlo con una guía (reemplaza tu texto)</button>
       )}
     </div>
   );

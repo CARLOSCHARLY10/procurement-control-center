@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diagnosticoLegibilidad, evaluarTexto, ordenarRedaccion, plantillaPara } from "./calidad";
+import { componerPlantilla, diagnosticoLegibilidad, evaluarTexto, ordenarRedaccion, partesPlantilla, plantillaPara } from "./calidad";
 import { bloqueosDeTexto, bloqueosDelPaso, estadoInicial, primeraEtapaIncompleta, revisar, type EstadoAsistente } from "./motor";
 
 const e = (c: Partial<EstadoAsistente>): EstadoAsistente => ({ ...estadoInicial(), ...c });
@@ -127,7 +127,7 @@ describe("no se avanza de etapa con obligatorios incompletos o poco claros", () 
   it("«No lo sé todavía» sigue siendo una respuesta válida", () => {
     const s = base({
       titulo: "Laptops para asesores comerciales", problema: "Las laptops actuales tienen 7 años y se bloquean; las necesitamos para atender clientes.",
-      pendientes: ["CANTIDAD", "ESPECIFICACIONES", "LUGAR_ENTREGA", "CRITERIOS_ACEPTACION"], categoria_id: "c1",
+      items: [{ descripcion: "Laptop", cantidad: "10", unidad: "UND", precio: "" }], pendientes: ["ESPECIFICACIONES", "LUGAR_ENTREGA", "CRITERIOS_ACEPTACION"], categoria_id: "c1",
     });
     expect(bloqueosDelPaso(s, "2026-12-14", 2)).toEqual([]);
   });
@@ -144,5 +144,52 @@ describe("no se avanza de etapa con obligatorios incompletos o poco claros", () 
   });
   it("indica la primera etapa incompleta para los saltos hacia adelante", () => {
     expect(primeraEtapaIncompleta(base({ titulo: "Laptops" }), "2026-12-14", 5)).toBe(2);
+  });
+});
+
+describe("guía sin completar aunque se borren los corchetes", () => {
+  it.each([
+    "El fecha o día ocurrió hecho concreto. Lo detectó persona o área y está respaldado por informe, foto, notificación].",
+    "Si no llega antes del fecha, qué se detiene o qué riesgo existe, afectando a quién o cuánto.",
+    "Actualmente qué pasa hoy con el equipo, instalación o servicio. Necesitamos el servicio para resultado esperado.",
+  ])("bloquea «%s»", (txt) => {
+    const campo = txt.startsWith("El fecha") ? "justificacion_urgencia" : txt.startsWith("Si no") ? "impacto_no_compra" : "problema";
+    const c = evaluarTexto(txt, campo);
+    expect(c.nivel).toBe("plantilla");
+    expect(c.bloquea).toBe(true);
+  });
+  it("no confunde un texto real que comparte una frase", () => {
+    expect(evaluarTexto("Esto es lo que pasa hoy: la bomba principal se averió el lunes y la planta está detenida.", "justificacion_urgencia").bloquea).toBe(false);
+  });
+  it("la guía se completa por partes, sin corchetes", () => {
+    const partes = partesPlantilla(plantillaPara("criterios_aceptacion", "PRODUCTO")!);
+    expect(partes.filter((p) => "etiqueta" in p)).toEqual([
+      { etiqueta: "condición verificable", ejemplo: "todos los equipos estén instalados y funcionando" },
+      { etiqueta: "factura / acta de entrega / informe", ejemplo: null },
+    ]);
+    expect(componerPlantilla(partes, ["los equipos funcionen", ""])).toBeNull();
+    expect(componerPlantilla(partes, ["los equipos funcionen.", "acta de entrega"])).toBe("Se recibirá cuando los equipos funcionen, con acta de entrega.");
+    expect(plantillaPara("justificacion_urgencia", "")).toBeNull();
+  });
+});
+
+describe("cantidad y alcance obligatorios", () => {
+  it("la cantidad de un producto ya no puede quedar pendiente", () => {
+    const s = e({ necesidad_tipo: "PRODUCTO", pendientes: ["CANTIDAD"], items: [{ descripcion: "", cantidad: "", unidad: "UND", precio: "" }] });
+    expect(bloqueosDelPaso(s, "2026-12-14", 2).find((b) => b.campo === "cantidad")?.texto).toMatch(/obligatoria/);
+  });
+  it("una solicitud nueva empieza sin cantidad: el solicitante debe indicarla", () => {
+    expect(estadoInicial().items[0].cantidad).toBe("");
+  });
+  it("cada producto de la lista necesita su cantidad", () => {
+    const s = e({ necesidad_tipo: "PRODUCTO", items: [
+      { descripcion: "Laptop", cantidad: "5", unidad: "UND", precio: "" },
+      { descripcion: "Mouse", cantidad: "", unidad: "UND", precio: "" },
+    ] });
+    expect(bloqueosDelPaso(s, "2026-12-14", 2).find((b) => b.campo === "cantidad")?.texto).toMatch(/cada producto/);
+  });
+  it("el alcance de un servicio es obligatorio", () => {
+    const s = e({ necesidad_tipo: "SERVICIO", pendientes: ["ALCANCE"] });
+    expect(bloqueosDelPaso(s, "2026-12-14", 2).some((b) => b.campo === "r.alcance")).toBe(true);
   });
 });

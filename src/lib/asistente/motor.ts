@@ -5,6 +5,7 @@
  * datos: lo que falta se marca como "Pendiente de confirmar".
  */
 import { EJEMPLOS, NOMBRE_APOYO, NOMBRE_NECESIDAD, PREGUNTAS_POR_NECESIDAD, TEMAS, UMBRAL_LICITACION, type NecesidadTipo, type Pregunta, type Tema } from "./catalogo";
+import { APROBACION_URGENCIA, EFECTOS_URGENCIA, HECHOS_URGENCIA } from "./catalogo";
 import { evaluarTexto, textosBloqueantes, type TextoRevisado } from "./calidad";
 
 export type Item = { descripcion: string; cantidad: string; unidad: string; precio: string };
@@ -52,17 +53,19 @@ export type EstadoAsistente = {
   sin_intencion_compra: boolean;
   pendientes: string[];
   descripcion_editada: string | null;
+  /** Correos de las personas que deben recibir el resumen al enviar la solicitud. */
+  correos_informar: string[];
 };
 
 export const estadoInicial = (): EstadoAsistente => ({
   paso: 1, necesidad_tipo: "", orientacion: {}, titulo: "", problema: "", uso: "", usuarios: "", caracteristicas: "", ubicacion: "",
   proveedor_conocido: "", acepta_equivalentes: true, criterios_aceptacion: "", justificacion: "", r: {},
-  items: [{ descripcion: "", cantidad: "1", unidad: "UND", precio: "" }],
+  items: [{ descripcion: "", cantidad: "", unidad: "UND", precio: "" }],
   categoria_id: "", centro_costo_id: "", tipo_compra: "", tipo_confirmado: false, urgente: false, criterio_prioridad_id: "",
   justificacion_urgencia: "", impacto_no_compra: "", fecha_requerida: "", planificacion_anual: "", conocimiento_valor: "",
   disponibilidad_presupuesto: "", modalidad_valor: "TOTAL", monto: "", meses: "", partida_presupuestaria: "", referencia_monto: "",
   parte_de_mayor: "", valor_total_necesidad: "", apoyo_compras: [], apoyo_confirmado: false, estudio_mercado: false,
-  sin_intencion_compra: false, pendientes: [], descripcion_editada: null,
+  sin_intencion_compra: false, pendientes: [], descripcion_editada: null, correos_informar: [],
 });
 
 const t = (v: string | undefined | null) => (v ?? "").trim();
@@ -137,6 +140,31 @@ export function tipoRecomendado(e: EstadoAsistente, categoriaDefecto?: string | 
   return { tipo: "NO_RECURRENTE", motivo: "es una compra puntual: hay que buscar proveedores, cotizar y comparar." };
 }
 
+const fechaCorta = (f: string) => f.split("-").reverse().join("/");
+
+/** Justificación de la urgencia armada con las opciones que eligió (sin agregar datos). */
+export function componerJustificacion(e: EstadoAsistente): string {
+  const hecho = HECHOS_URGENCIA.find(([k]) => k === e.r.urg_hecho);
+  if (!hecho) return "";
+  const detalle = t(e.r.urg_detalle).replace(/[.\s]+$/, "");
+  const fecha = t(e.r.urg_fecha);
+  let s = `${fecha ? `El ${fechaCorta(fecha)}` : "Recientemente"} ${hecho[2]}${detalle ? ` (${detalle})` : ""}.`;
+  if (t(e.r.urg_detecto)) s += ` Lo reportó ${t(e.r.urg_detecto).replace(/[.\s]+$/, "")}.`;
+  if (t(e.r.urg_respaldo)) s += ` Respaldo: ${t(e.r.urg_respaldo).toLowerCase()}.`;
+  return s;
+}
+
+/** Impacto de no comprar a tiempo, armado con las opciones que eligió. */
+export function componerImpacto(e: EstadoAsistente): string {
+  const efecto = EFECTOS_URGENCIA.find(([k]) => k === e.r.urg_efecto);
+  if (!efecto) return "";
+  const afecta = t(e.r.urg_afecta).replace(/[.\s]+$/, "");
+  const limite = t(e.r.urg_limite);
+  return `Si no llega ${limite ? `antes del ${fechaCorta(limite)}` : "a tiempo"}, ${efecto[2]}${afecta ? `, afectando a ${afecta}` : ""}.`;
+}
+
+export const nombreAprobacionUrgencia = (k?: string) => APROBACION_URGENCIA.find(([x]) => x === k)?.[1] ?? null;
+
 /** ¿Conviene un estudio de mercado? */
 export function recomendarEstudio(e: EstadoAsistente): string | null {
   if (e.necesidad_tipo === "ESTUDIO_MERCADO") return "Pediste conocer precios de mercado.";
@@ -190,7 +218,6 @@ export function textosDelAsistente(e: EstadoAsistente): TextoRevisado[] {
   }
   for (const g of preguntasCondicionales(e)) for (const q of g.preguntas) {
     if (q.tipo !== "texto" && q.tipo !== "parrafo") continue;
-    if (q.id === "alcance" && e.pendientes.includes("ALCANCE")) continue;
     out.push({ campo: q.id === "alcance" ? "alcance" : q.tipo, clave: `r.${q.id}`, nombre: q.texto.replace(/^¿|\?$/g, ""), valor: e.r[q.id] ?? "", obligatorio: OBLIGATORIAS.has(q.id), paso: 2 });
   }
   if (e.descripcion_editada !== null)
@@ -204,17 +231,17 @@ export const bloqueosDeTexto = (e: EstadoAsistente) => textosBloqueantes(textosD
 export type Hallazgo = { tipo: "falta" | "contradiccion" | "sugerencia" | "adjunto"; texto: string; paso: number; /** Campo al que se lleva al solicitante. */ campo?: string };
 
 /** Lo que impide pasar de la etapa `paso` (o enviar, si es la última). */
-export const bloqueosDelPaso = (e: EstadoAsistente, hoy: string, paso: number, fechaMinima?: string) =>
-  revisar(e, hoy, fechaMinima).filter((x) => x.tipo === "falta" && (paso >= 7 ? true : x.paso === paso));
+export const bloqueosDelPaso = (e: EstadoAsistente, hoy: string, paso: number, fechaMinima?: string, adjuntos?: number) =>
+  revisar(e, hoy, fechaMinima, adjuntos).filter((x) => x.tipo === "falta" && (paso >= 7 ? true : x.paso === paso));
 
 /** Primera etapa, anterior a `hasta`, que tiene datos obligatorios incompletos o poco claros. */
-export function primeraEtapaIncompleta(e: EstadoAsistente, hoy: string, hasta: number, fechaMinima?: string): number | null {
-  const faltas = revisar(e, hoy, fechaMinima).filter((x) => x.tipo === "falta" && x.paso < hasta);
+export function primeraEtapaIncompleta(e: EstadoAsistente, hoy: string, hasta: number, fechaMinima?: string, adjuntos?: number): number | null {
+  const faltas = revisar(e, hoy, fechaMinima, adjuntos).filter((x) => x.tipo === "falta" && x.paso < hasta);
   return faltas.length ? Math.min(...faltas.map((x) => x.paso)) : null;
 }
 
 /** Revisión completa: qué falta, qué no cuadra y qué conviene agregar. */
-export function revisar(e: EstadoAsistente, hoy: string, fechaMinima?: string): Hallazgo[] {
+export function revisar(e: EstadoAsistente, hoy: string, fechaMinima?: string, adjuntos?: number): Hallazgo[] {
   const h: Hallazgo[] = [];
   const p = e.necesidad_tipo;
   const falta = (cond: boolean, texto: string, paso: number, campo?: string) => cond && h.push({ tipo: "falta", texto, paso, campo });
@@ -233,9 +260,10 @@ export function revisar(e: EstadoAsistente, hoy: string, fechaMinima?: string): 
   falta(t(e.titulo).length < 3 && !bloqueado.has("titulo"), "Indica en pocas palabras qué necesitas.", 2, "titulo");
   falta(t(e.problema).length < 10 && !bloqueado.has("problema"), "Cuéntanos qué problema o necesidad buscas resolver.", 2, "problema");
   if (p === "PRODUCTO") {
-    falta(e.items.every((i) => num(i.cantidad) <= 0) && !e.pendientes.includes("CANTIDAD"), "Indica la cantidad o márcala como pendiente.", 2, "cantidad");
+    falta(e.items.every((i) => num(i.cantidad) <= 0), "Indica la cantidad que necesitas (es obligatoria).", 2, "cantidad");
+    falta(e.items.some((i) => num(i.cantidad) > 0) && e.items.some((i) => t(i.descripcion) && num(i.cantidad) <= 0), "Indica la cantidad de cada producto de la lista.", 2, "cantidad");
   }
-  if (p === "SERVICIO" || p === "PROYECTO") falta(!t(e.r.alcance) && !e.pendientes.includes("ALCANCE"), "Describe el alcance (qué incluye) o márcalo como pendiente.", 2, "r.alcance");
+  if (p === "SERVICIO" || p === "PROYECTO") falta(!t(e.r.alcance), "Describe el alcance: qué debe hacer el proveedor, dónde y cuánto (es obligatorio).", 2, "r.alcance");
   if (p === "RENOVACION") {
     falta(!t(e.r.proveedor_actual), "Indica el proveedor actual.", 2, "r.proveedor_actual");
     falta(!t(e.r.fecha_vencimiento) && !e.pendientes.includes("FECHA_VENCIMIENTO"), "Indica cuándo vence el contrato actual.", 2, "r.fecha_vencimiento");
@@ -250,6 +278,7 @@ export function revisar(e: EstadoAsistente, hoy: string, fechaMinima?: string): 
   falta(!!e.fecha_requerida && !!fechaMinima && e.fecha_requerida < fechaMinima, "La fecha requerida no es alcanzable: elige una fecha desde la más temprana posible.", 3, "fecha");
   if (e.urgente) {
     falta(!e.criterio_prioridad_id, "Elige el criterio que justifica la urgencia.", 3, "criterio_urgencia");
+    falta(!e.r.urg_aprobacion, "Indica si ya tienes la aprobación de la Gerencia General o Financiera (o que la estás gestionando).", 3, "urg_aprobacion");
     falta(t(e.justificacion_urgencia).length < 30 && !bloqueado.has("justificacion_urgencia"), "Justifica la urgencia con hechos concretos (mínimo 30 caracteres).", 3, "justificacion_urgencia");
     falta(t(e.impacto_no_compra).length < 10 && !bloqueado.has("impacto_no_compra"), "Explica qué pasa si no llega a tiempo.", 3, "impacto_no_compra");
   }
@@ -261,6 +290,7 @@ export function revisar(e: EstadoAsistente, hoy: string, fechaMinima?: string): 
   falta(!e.centro_costo_id, "Elige el centro de costo o área responsable.", 4, "centro");
   falta(!e.parte_de_mayor, "Indica si es la necesidad completa o una parte de una necesidad mayor.", 4, "parte_de_mayor");
   falta(!e.apoyo_compras.length, "Indica qué esperas del área de Compras.", 5, "apoyo");
+  falta(e.urgente && adjuntos !== undefined && adjuntos === 0, "Una compra urgente necesita al menos un documento de respaldo: informe, foto, notificación o la aprobación de la gerencia.", 6, "adjuntos");
 
   // Contradicciones
   const c = (cond: boolean, texto: string, paso: number) => cond && h.push({ tipo: "contradiccion", texto, paso });
@@ -291,6 +321,8 @@ export function revisar(e: EstadoAsistente, hoy: string, fechaMinima?: string): 
   s(p === "PROYECTO", "Adjunta el perfil del proyecto o los términos de referencia si los tienes.", 6, "adjunto");
   s(e.conocimiento_valor === "REFERENCIAL" || e.conocimiento_valor === "CONOCIDO", "Si tienes una cotización o documento que respalde el monto, adjúntalo.", 6, "adjunto");
   if (e.urgente) s(true, "Una compra urgente necesita un documento de respaldo (foto, informe técnico, notificación).", 6, "adjunto");
+  if (e.urgente && (e.r.urg_aprobacion === "GERENCIA_GENERAL" || e.r.urg_aprobacion === "GERENCIA_FINANCIERA"))
+    s(true, "Adjunta el correo o documento con la aprobación de la gerencia.", 6, "adjunto");
   return h;
 }
 
@@ -325,6 +357,8 @@ export function generarDescripcion(e: EstadoAsistente): string {
   if (t(e.problema)) partes.push(`Necesidad: ${t(e.problema)}`);
   if (t(e.uso) || t(e.r.aplicacion)) partes.push(`Uso: ${t(e.uso) || t(e.r.aplicacion)}`);
   if (t(e.usuarios)) partes.push(`Usuarios: ${t(e.usuarios)}`);
+  if (e.urgente && nombreAprobacionUrgencia(e.r.urg_aprobacion))
+    partes.push(`Aprobación de la urgencia por la alta gerencia: ${nombreAprobacionUrgencia(e.r.urg_aprobacion)}`);
   if (t(e.r.objetivo)) partes.push(`Objetivo del proyecto: ${t(e.r.objetivo)}`);
   if (t(e.r.beneficios)) partes.push(`Beneficios esperados: ${t(e.r.beneficios)}`);
   if (e.necesidad_tipo === "RENOVACION") {
@@ -410,6 +444,7 @@ export function cabeceraDesde(e: EstadoAsistente) {
     referencia_monto: nulo(e.referencia_monto),
     valor_total_necesidad: e.parte_de_mayor === "SI" && num(e.valor_total_necesidad) > 0 ? round(num(e.valor_total_necesidad)) : null,
     apoyo_compras: e.apoyo_compras,
+    correos_informar: e.correos_informar ?? [],
     estudio_mercado: e.estudio_mercado,
     sin_intencion_compra: e.sin_intencion_compra,
     pendientes_confirmar: [...new Set([

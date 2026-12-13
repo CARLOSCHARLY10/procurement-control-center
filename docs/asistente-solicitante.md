@@ -123,16 +123,35 @@ Dónde se aplica: asistente (todas las etapas, preguntas condicionales y descrip
 
 - **Por etapa:** «Siguiente» no avanza si falta un dato obligatorio de la etapa o si un texto obligatorio no se entiende o es muy general. Se muestra la lista de lo que falta, se marca en rojo cada campo y se lleva el cursor al primero. El avance se guarda igual como borrador.
 - **Saltos hacia adelante** desde la barra de etapas: se detienen en la primera etapa incompleta. Volver atrás siempre está permitido.
-- **Siguen siendo respuestas válidas:** «No lo sé todavía» (cantidad, especificaciones, alcance, lugar, criterios y vencimiento), «No conozco el costo de mercado», «No estoy seguro» en la planificación y «Todavía no se ha evaluado» en la disponibilidad. No tener presupuesto ni conocer el costo nunca bloquea.
+- **Siguen siendo respuestas válidas:** «No lo sé todavía» (especificaciones, lugar, criterios y vencimiento; desde el 13/12 ya no para cantidad ni alcance, ver 6 quater), «No conozco el costo de mercado», «No estoy seguro» en la planificación y «Todavía no se ha evaluado» en la disponibilidad. No tener presupuesto ni conocer el costo nunca bloquea.
 - **Obligatorios por etapa:** 1) qué necesitas. 2) título, problema, cantidad, alcance o proveedor y vencimiento según el caso, características, ubicación, criterios de aceptación y categoría. 3) tipo, fecha alcanzable y, si es urgente, criterio, hechos e impacto. 4) las preguntas A, B y C, el monto si dijo que lo conoce, el centro de costo y si es la necesidad completa. 5) qué espera de Compras.
 - **Ayudas para avanzar rápido:** criterios de aceptación con un clic según el tipo de necesidad, lista de unidades, ubicaciones usadas antes por el solicitante, guía para escribir, fecha más temprana con un clic, categoría y centro de costo sugeridos, y un contador de lo que falta en el panel del asistente.
 - **Servidor:** `enviarAsistente` aplica la misma revisión (`revisar`) antes de enviar.
 
+## 6 quater. Tipo automático, urgencia rápida, informe por correo y frases rápidas (13/12/2026)
+
+- **Tipo de compra automático:** el asistente lo identifica con las respuestas (necesidad, recurrencia, valor) y lo muestra como «Tipo de compra identificado: … · Automático». El solicitante puede cambiarlo con «¿No es correcto? Cambiar el tipo» y volver al automático. Si no lo cambia, se actualiza solo cuando cambian las respuestas.
+- **Urgencia más rápida:** sin plantillas con corchetes. Se arma con opciones de un clic: qué ocurrió, fecha, detalle, quién lo reportó y respaldo; y para el impacto, la consecuencia, la fecha límite y a quién afecta. Los textos se componen solos y siguen siendo editables.
+- **Aprobación de la alta gerencia:** al marcar «urgente» se avisa que la compra debe contar con la aprobación de la Gerencia General o de la Gerencia Financiera. Hay que indicar si ya se tiene (General, Financiera o «La estoy gestionando») y adjuntar un respaldo en la etapa 6; sin él no se puede enviar (la base de datos ya lo exigía y ahora se explica antes).
+- **Guías copiadas:** un texto que conserva frases de la guía aunque se borren los corchetes («El fecha o día ocurrió hecho concreto…») se marca como «Completa la guía» y bloquea. La guía para escribir ahora es un mini formulario: una casilla corta por dato, vista previa y «Usar este texto».
+- **Personas a informar por correo:** campo para hasta 10 correos (etapa 3 y resumen). Al enviar la solicitud, se manda automáticamente un informe (código, título, problema, cantidad o alcance, fechas, urgencia y aprobación, valor, categoría, área y enlace) con copia oculta. Solo se envía a usuarios activos de la plataforma o a dominios corporativos configurados en `CORREO_DOMINIOS_PERMITIDOS`; los demás se registran como omitidos. Cada envío queda en la tabla `correos_resumen` (estado ENVIADO, PENDIENTE_CONFIGURACION, SIN_DESTINATARIOS o ERROR), visible para quien puede ver la solicitud. Si falla el correo, la solicitud se envía igual.
+- **Formulario clásico:** «Nueva solicitud» abre siempre el asistente. Los borradores antiguos creados con el formulario se siguen pudiendo ver y editar con él; no se borró ningún dato, tabla ni función del servidor. «Duplicar» crea ahora un borrador del asistente.
+- **Cantidad y alcance obligatorios:** la cantidad de un producto (cada ítem de la lista) y el alcance de un servicio o proyecto ya no pueden quedar «Pendiente de confirmar». Una solicitud nueva empieza sin cantidad para que el solicitante la indique.
+- **Frases rápidas:** botones «+ …» de un clic en título, problema, uso, usuarios, cantidad, características, ubicación (incluidas las usadas antes), criterios de aceptación y urgencia. Las frases son genéricas y editables; el asistente no inventa especificaciones, proveedores, precios ni aprobaciones.
+
+### Configuración del correo (servidor)
+
+Variables (solo servidor, sin valores reales en el código): `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` (`true` para 465), `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` y `CORREO_DOMINIOS_PERMITIDOS` (lista separada por comas, por ejemplo `empresa.com`). Sin `SMTP_HOST` el informe queda como PENDIENTE_CONFIGURACION. En local se usa Mailpit de Supabase (puerto SMTP 54325, ver `supabase/config.jsonc`).
+
+### Base de datos
+
+Migración `20261213000012_informar_por_correo.sql` (ejecutar después de la 11): columna `solicitudes.correos_informar` (lista con formato validado, por defecto vacía) y tabla `correos_resumen` con RLS (lectura según la solicitud, inserción solo del solicitante después de enviar, sin edición ni borrado) y auditoría. Compatible con los datos existentes.
+
 ## 7. Pruebas
 
-- Base de datos (pgTAP): 303 de 303 (28 nuevas).
-- Motor, calidad de textos y bloqueo por etapa (Vitest): 70 de 70 (`npm test`).
-- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 22 de 22 de calidad de textos y bloqueo por etapa (los 13 escenarios suman ahora 40 verificaciones).
+- Base de datos (pgTAP): 314 de 314 (11 nuevas de correos).
+- Motor, calidad de textos, bloqueo por etapa y correo (Vitest): 86 de 86 (`npm test`).
+- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 5 de 5 de frases rápidas y cantidad.
 - `npm run lint` y `npm run build` sin errores.
 
 ## 8. Pendientes
@@ -144,4 +163,6 @@ Dónde se aplica: asistente (todas las etapas, preguntas condicionales y descrip
 - Configurar el umbral de licitación desde pantalla (hoy está en `app.umbral_licitacion()`).
 - Validar el alcance de la regla de fraccionamiento (90 días, misma área y categoría) con la Jefatura.
 - Calidad de textos: el diccionario de respuestas evasivas y los elementos clave se ajustan en `src/lib/asistente/calidad.ts`; convendría revisarlos con Compras tras las primeras semanas de uso.
+- Correo corporativo: TI debe configurar el SMTP corporativo y `CORREO_DOMINIOS_PERMITIDOS` en producción; hasta entonces los informes quedan como pendientes de configuración.
+- Frases rápidas: conviene revisar con Compras la lista de `MULETILLAS` en `src/lib/asistente/catalogo.ts`.
 - Empresa del grupo: la plataforma aún no maneja varias empresas; el resumen muestra "Grupo Consenso".

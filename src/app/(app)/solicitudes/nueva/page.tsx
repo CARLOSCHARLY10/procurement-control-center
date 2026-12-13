@@ -7,16 +7,14 @@ import { Aviso } from "@/components/ui";
 import { hoyEcuador } from "@/lib/solicitudes";
 import { fechaHora } from "@/lib/fechas";
 import { catalogosSolicitud } from "@/lib/ficha";
-import { FormularioSolicitud } from "../FormularioSolicitud";
 import { Asistente } from "../asistente/Asistente";
 import { usuarioAsistente } from "../asistente/datos";
 
 export const metadata: Metadata = { title: "Nueva solicitud" };
 
-export default async function NuevaSolicitud({ searchParams }: PageProps<"/solicitudes/nueva">) {
+// Las solicitudes nuevas se crean solo con el asistente guiado (el formulario clásico se retiró para crear).
+export default async function NuevaSolicitud() {
   const sesion = await exigirRol(["SOLICITANTE", "JEFATURA", "APROBADOR"]);
-  const { modo } = await searchParams;
-  const formulario = modo === "formulario";
   const supabase = await crearClienteServidor();
   const [cat, usuario, { data: borradores }] = await Promise.all([
     catalogosSolicitud(supabase),
@@ -30,19 +28,10 @@ export default async function NuevaSolicitud({ searchParams }: PageProps<"/solic
     <>
       <Encabezado
         titulo="Nueva solicitud de compra"
-        descripcion={formulario
-          ? "Formulario completo: para quienes ya conocen la ficha técnica. El código SOL se asigna al enviarla a aprobación."
-          : "Te acompañamos paso a paso para que Compras entienda lo que necesitas. Puedes avanzar, retroceder y continuar después: el borrador se guarda solo."}
-        acciones={
-          <Link href={formulario ? "/solicitudes/nueva" : "/solicitudes/nueva?modo=formulario"} className="text-sm text-blue-700 hover:underline">
-            {formulario ? "← Usar el asistente guiado" : "Usar el formulario completo"}
-          </Link>
-        }
+        descripcion="Te acompañamos paso a paso para que Compras entienda lo que necesitas. Puedes avanzar, retroceder y continuar después: el borrador se guarda solo."
       />
       {sinCatalogos ? (
         <Aviso>Aún no hay centros de costo o categorías activas. Pida al administrador que los configure.</Aviso>
-      ) : formulario ? (
-        <FormularioSolicitud {...cat} hoy={hoyEcuador()} />
       ) : (
         <>
           {!!borradores?.length && (
