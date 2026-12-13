@@ -19,16 +19,17 @@ export function sumarDiasHabiles(desde: string, dias: number) {
 }
 
 /** Tipos de compra: definen el plazo salvo en Urgente. */
-export const TIPOS_COMPRA = { RECURRENTE: "Recurrente", NO_RECURRENTE: "No recurrente" } as const;
+export const TIPOS_COMPRA = { RECURRENTE: "Recurrente", NO_RECURRENTE: "No recurrente", PROYECTO_INVERSION: "Proyecto / inversión" } as const;
 export const GUIA_TIPO_COMPRA: Record<string, string> = {
   RECURRENTE: "Se compra con frecuencia, con proveedores y precios conocidos (útiles, insumos, repuestos habituales, servicios periódicos).",
   NO_RECURRENTE: "Compra nueva o puntual: hay que buscar proveedores, cotizar, comparar y aprobar (equipos, proyectos, servicios especiales).",
+  PROYECTO_INVERSION: "Iniciativa con objetivo propio, etapas o inversión: requiere evaluación técnica y económica (obras, sistemas, automatizaciones).",
 };
 
-export const NOMBRE_PLAZO: Record<string, string> = { URGENTE: "Urgente", RECURRENTE: "Recurrente", NO_RECURRENTE: "No recurrente" };
+export const NOMBRE_PLAZO: Record<string, string> = { URGENTE: "Urgente", RECURRENTE: "Recurrente", NO_RECURRENTE: "No recurrente", PROYECTO_INVERSION: "Proyecto / inversión" };
 
 /** El único selector que ve el solicitante. */
-export const OPCIONES_COMPRA = { RECURRENTE: "Recurrente", NO_RECURRENTE: "No recurrente", URGENTE: "Urgente" } as const;
+export const OPCIONES_COMPRA = { RECURRENTE: "Recurrente", NO_RECURRENTE: "No recurrente", PROYECTO_INVERSION: "Proyecto / inversión", URGENTE: "Urgente" } as const;
 
 /** Cómo se muestra una solicitud: Urgente, o su tipo de compra. */
 export function tipoSolicitud(prioridad: string | null | undefined, tipo: string | null | undefined) {

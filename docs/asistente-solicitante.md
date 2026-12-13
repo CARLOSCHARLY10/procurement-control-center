@@ -1,0 +1,118 @@
+# Asistente guiado del solicitante
+
+Módulo que convierte el registro de una solicitud de compra en un asistente paso a paso.
+Se integra sobre las mismas tablas, permisos y flujos existentes. No reemplaza nada:
+el formulario completo sigue disponible en *Nueva solicitud → Usar el formulario completo*.
+
+## 1. Diagnóstico de la implementación existente (13/12/2026)
+
+| Aspecto | Situación encontrada |
+| --- | --- |
+| Tecnología | Next.js 16.5 (App Router, Server Actions), React 19.3, Tailwind 4, Supabase (PostgreSQL 17, Auth, Storage), Zod 4. |
+| Solicitudes | Tabla `solicitudes` + `solicitud_lineas`; monto calculado por la base de datos; envío por `solicitud_enviar()` con aprobación por niveles. |
+| Formulario | Una sola pantalla con 4 secciones y todos los campos visibles; exigía monto > 0 y ficha técnica completa. |
+| Autenticación y roles | Supabase Auth, MFA para roles críticos, roles por área; RLS en todas las tablas; validación en servidor y base de datos. |
+| Archivos | Bucket privado `adjuntos`, rutas reservadas por la base de datos, 10 MB, tipos MIME permitidos, descarga con enlace de 60 s, sin borrado físico, auditoría. Solo se adjuntaba de a uno y después de guardar. |
+| Faltaba | Planificación anual, disponibilidad presupuestaria, marca de licitación, expectativa de apoyo de Compras, tipo Proyecto / inversión, borradores incompletos, descripción por archivo. |
+
+## 2. Integración
+
+- `/solicitudes/nueva` abre el asistente. `?modo=formulario` abre el formulario completo.
+- `/solicitudes/[id]/editar` abre el asistente si el borrador nació en el asistente (`origen = 'ASISTENTE'`).
+- El asistente guarda en `solicitudes` y `solicitud_lineas` (mismas columnas que el formulario): aprobaciones,
+  gestión de compras, cotizaciones, comparativo, OC, recepciones, indicadores y reportes funcionan sin cambios.
+- Los adjuntos usan la misma tabla `adjuntos` y el mismo bucket privado.
+
+### Etapas
+
+1. **¿Qué necesitas?** 7 tarjetas + "No estoy seguro" (3 preguntas sencillas que sugieren la opción).
+2. **Tu necesidad**: preguntas comunes + preguntas por tipo (producto, servicio, renovación, estudio, comparación, proyecto) + preguntas por tema detectado (computadoras, mantenimiento, impresión, mobiliario, software, limpieza, seguridad, capacitación, obra, vehículos). Ejemplos de buenas descripciones. "No lo sé" marca el dato como *Pendiente de confirmar*.
+3. **Tipo y plazo**: clasificación recomendada (Recurrente, No recurrente, Proyecto / inversión) con motivo, editable; urgencia como pregunta aparte (mantiene criterio, justificación, impacto y respaldo); fecha con la fecha mínima real.
+4. **Presupuesto**: A planificación anual, B conocimiento del valor (total o mensual × meses, o precio por ítem), C disponibilidad, D centro de costo, partida, respaldo, y si es parte de una necesidad mayor. Mensajes de ayuda obligatorios.
+5. **Apoyo de Compras**: 9 opciones, recomendación automática, estudio de mercado y "sin intención de compra inmediata".
+6. **Adjuntos**: varios archivos, arrastrar y soltar, cámara del móvil, tipo y descripción por archivo, reemplazar y eliminar antes de enviar.
+7. **Resumen**: ficha consolidada con "Editar" por sección, descripción estructurada editable, información pendiente, contradicciones y confirmación.
+
+El panel **Asistente de Compras** revisa en vivo cada etapa: datos faltantes, contradicciones
+(p. ej. "no planificada pero con presupuesto confirmado", "urgente con fecha en 2 meses", "contrato ya vencido"),
+sugerencias y documentos recomendados.
+
+### Sin IA
+
+No hay ninguna API de IA configurada. Todo es determinístico (`src/lib/asistente/`), probado con Vitest.
+No se inventan especificaciones, proveedores, precios ni aprobaciones: lo que falta se muestra como
+"Pendiente de confirmar". Si en el futuro se integra un modelo, debe ser con una API autorizada y sus
+sugerencias deben pasar por la misma confirmación del solicitante.
+
+## 3. Reglas de negocio
+
+| Regla | Dónde se aplica |
+| --- | --- |
+| La falta de presupuesto o de valor no impide registrar ni enviar | `solicitud_enviar()`: monto 0 permitido si `conocimiento_valor` es DESCONOCIDO o EVALUACION |
+| Planificación ≠ estimación ≠ disponibilidad ≠ autorización | Columnas separadas; la autorización es el flujo de aprobación |
+| Licitación no es tipo de compra | `tipo_compra` y `necesidad_tipo` no aceptan LICITACION |
+| Umbral USD 50.000 sobre el valor total | `app.evaluar_licitacion()` + trigger `zz_licitacion`: REQUIERE (≥ 50.000), NO_REQUIERE, POR_DETERMINAR |
+| Valor desconocido no se asume bajo el umbral | Queda POR_DETERMINAR |
+| Servicio mensual | Valor total = mensual × meses |
+| Fraccionamiento | Pregunta "¿es parte de una necesidad mayor?" (cuenta el total) y, al enviar, alerta si con otras solicitudes de la misma área y categoría de los últimos 90 días se alcanza el umbral |
+| Aviso a Compras | La Jefatura recibe notificación de cada solicitud marcada para licitación o con alerta de fraccionamiento |
+| Nada se adjudica ni se emite solo | Sin cambios en adjudicación ni OC; el resumen lo recuerda |
+| Moneda | La plataforma registra en USD. Otra moneda queda POR_DETERMINAR (sin conversiones inventadas) |
+| Información incompleta | Especificaciones, criterios y lugar pueden quedar "pendientes de confirmar"; centro de costo, categoría, fecha, necesidad y tipo de compra siguen siendo obligatorios para enviar |
+
+## 4. Seguridad documental
+
+- Validación en el navegador (tipo, extensión y tamaño) y en el servidor (Zod).
+- Base de datos: tipo MIME permitido, tamaño ≤ 10 MB y **extensión coherente con el tipo** (rechaza `factura.pdf.exe`).
+- Servidor: antes de confirmar, se leen los primeros bytes del archivo y deben corresponder a su formato (un ejecutable renombrado a `.pdf` se rechaza y se retira).
+- Almacenamiento privado `adjuntos` (Supabase Storage), ruta `solicitud/<id>/<adjunto>`, asociada al identificador de la solicitud, con autor y fecha; RLS: solo lo ve quien puede ver la solicitud.
+- Eliminar o reemplazar retira el archivo (no lo borra) y queda en la auditoría.
+- Nada se guarda solo en el navegador: el navegador guarda una copia de las respuestas aún no enviadas al servidor (nunca archivos) para poder recuperarlas.
+
+**Repositorio corporativo:** el repositorio de la aplicación es Supabase Storage del proyecto de Supabase de la empresa. Si Grupo Consenso define otro repositorio (p. ej. SharePoint), queda pendiente la migración: copiar los objetos del bucket `adjuntos` conservando `adjuntos.ruta` y cambiar `SubirAdjunto`, `AdjuntosAsistente` y `/adjuntos/[id]`. No se usaron archivos reales ni repositorios corporativos.
+
+## 5. Base de datos
+
+Migración `supabase/migrations/20261213000011_asistente_solicitante.sql` (solo agrega; no borra datos ni columnas):
+
+- `solicitudes`: `origen`, `asistente_paso`, `necesidad_tipo`, `respuestas_asistente` (jsonb ≤ 20 KB), `justificacion`,
+  `planificacion_anual`, `conocimiento_valor`, `disponibilidad_presupuesto`, `partida_presupuestaria`, `referencia_monto`,
+  `valor_total_necesidad`, `apoyo_compras[]`, `estudio_mercado`, `sin_intencion_compra`, `pendientes_confirmar[]`,
+  y calculadas (sin permiso de escritura): `licitacion`, `licitacion_motivo`, `alerta_fragmentacion`.
+- `area_id`, `centro_costo_id`, `categoria_id`, `fecha_requerida` admiten vacío solo en BORRADOR o ANULADA (restricción `solicitudes_datos_basicos_envio`).
+- `tipo_compra`, `tipo_compra_defecto` y `plazos_compra` aceptan `PROYECTO_INVERSION` (15 días hábiles por defecto, ajustable en *Tipos y tiempos de compra*).
+- `adjuntos`: `descripcion`, `tipo_documento`; nuevas funciones `adjunto_describir`, `adjunto_por_confirmar`, `app.extension_permitida`; `adjunto_preparar` acepta descripción y tipo.
+- Las solicitudes existentes quedan con `origen = 'FORMULARIO'` y su marca de licitación calculada según su monto.
+
+Al ejecutarla en el SQL Editor, Supabase muestra el aviso de "destructive operations" porque reemplaza reglas
+(`drop constraint`) y la función `adjunto_preparar`. No se borra ninguna fila ni columna.
+
+## 6. Archivos
+
+| Archivo | Contenido |
+| --- | --- |
+| `src/lib/asistente/catalogo.ts` | Opciones, preguntas condicionales, temas, ejemplos y mensajes |
+| `src/lib/asistente/motor.ts` | Recomendaciones, revisión, licitación, descripción estructurada, mapeo a la base de datos |
+| `src/lib/asistente/motor.test.ts` | 18 pruebas del motor |
+| `src/lib/archivos.ts` | Validación de archivos y firma de contenido |
+| `src/app/(app)/solicitudes/asistente/*` | Pantallas del asistente, adjuntos y acciones de servidor |
+| `src/app/(app)/solicitudes/[id]/Requerimiento.tsx` | Tarjeta "Requerimiento y presupuesto" en la ficha |
+| `src/components/MarcaLicitacion.tsx` | Marcas de licitación / fraccionamiento / valor por determinar en bandejas |
+| `supabase/tests/fase8_asistente.test.sql` | 28 pruebas de base de datos |
+
+## 7. Pruebas
+
+- Base de datos (pgTAP): 303 de 303 (28 nuevas).
+- Motor (Vitest): 18 de 18 (`npm test`).
+- Navegador (Playwright, local): 38 de 38 verificaciones de los 13 escenarios + 9 de 9 de permisos por API.
+- `npm run lint` y `npm run build` sin errores.
+
+## 8. Pendientes
+
+- Multimoneda con tipo de cambio oficial (hoy solo USD).
+- Antivirus del lado del servidor para adjuntos (hoy: tipo, extensión, tamaño y firma de contenido).
+- Repositorio documental corporativo definitivo, si se decide distinto de Supabase Storage.
+- Integración con un modelo de IA autorizado (opcional), detrás de la misma confirmación del solicitante.
+- Configurar el umbral de licitación desde pantalla (hoy está en `app.umbral_licitacion()`).
+- Validar el alcance de la regla de fraccionamiento (90 días, misma área y categoría) con la Jefatura.
+- Empresa del grupo: la plataforma aún no maneja varias empresas; el resumen muestra "Grupo Consenso".

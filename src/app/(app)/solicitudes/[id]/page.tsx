@@ -14,6 +14,7 @@ import { Anular, Decidir, Duplicar, Enviar } from "./AccionesSolicitud";
 import { GestionCompra } from "./GestionCompra";
 import { ValidacionTecnica } from "./ValidacionTecnica";
 import { FichaTecnica } from "./FichaTecnica";
+import { Requerimiento } from "./Requerimiento";
 import { Adjuntos } from "@/components/Adjuntos";
 
 export const metadata: Metadata = { title: "Ficha de solicitud" };
@@ -25,6 +26,7 @@ const CONFIRMACIONES = {
   RECHAZAR: "La solicitud fue rechazada y se avisó al solicitante.",
   DEVOLVER: "La solicitud fue devuelta al solicitante para que la corrija.",
   CERRAR: "La solicitud quedó cerrada: compra completada. Se avisó al solicitante.",
+  ENVIADA: "Tu solicitud fue enviada a aprobación. Compras la revisará y te contactará para confirmar lo pendiente. El registro no representa autorización para contratar.",
   DUPLICAR: "Se creó este borrador nuevo copiando la solicitud anterior. Revise los datos (sobre todo la fecha requerida) y envíelo cuando esté listo.",
 } as const;
 
@@ -84,7 +86,7 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
               <div><dt className="text-slate-500">Área</dt><dd>{(s.area as { nombre: string } | null)?.nombre}</dd></div>
               <div><dt className="text-slate-500">Centro de costo</dt><dd>{(s.centro as { codigo: string; nombre: string } | null)?.codigo} · {(s.centro as { nombre: string } | null)?.nombre}</dd></div>
               <div><dt className="text-slate-500">Categoría</dt><dd>{(s.categoria as { nombre: string } | null)?.nombre}</dd></div>
-              <div><dt className="text-slate-500">Fecha requerida</dt><dd>{s.fecha_requerida}</dd></div>
+              <div><dt className="text-slate-500">Fecha requerida</dt><dd>{s.fecha_requerida ?? "Por definir"}</dd></div>
               <div>
                 <dt className="text-slate-500">Tipo de compra</dt>
                 <dd>
@@ -92,7 +94,7 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
                   {(s.criterio as { nombre: string } | null)?.nombre && <span className="block text-xs text-slate-600">{(s.criterio as { nombre: string }).nombre}</span>}
                 </dd>
               </div>
-              <div><dt className="text-slate-500">Monto estimado</dt><dd className="font-semibold">{dinero(s.monto_estimado, s.moneda)}</dd></div>
+              <div><dt className="text-slate-500">Monto estimado</dt><dd className="font-semibold">{Number(s.monto_estimado) === 0 && ["DESCONOCIDO", "EVALUACION"].includes(s.conocimiento_valor) ? "Por determinar (Compras obtendrá referencias)" : dinero(s.monto_estimado, s.moneda)}</dd></div>
               {s.fecha_minima && <div><dt className="text-slate-500">Fecha mínima de compra</dt><dd>{s.fecha_minima}</dd></div>}
             </dl>
             {(s.justificacion_urgencia || s.impacto_no_compra) && (
@@ -103,6 +105,8 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
               </div>
             )}
           </Tarjeta>
+
+          {(s.origen === "ASISTENTE" || s.licitacion === "REQUIERE" || s.alerta_fragmentacion) && <Requerimiento s={s} />}
 
           <FichaTecnica s={s} />
 

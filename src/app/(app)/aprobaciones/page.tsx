@@ -6,13 +6,14 @@ import { fechaHora } from "@/lib/fechas";
 import { dinero } from "@/lib/solicitudes";
 import { tipoSolicitud } from "@/lib/plazos";
 import { Encabezado } from "@/components/Encabezado";
+import { MarcaLicitacion } from "@/components/MarcaLicitacion";
 import { Celda, Etiqueta, Tabla } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Bandeja de aprobación" };
 
 type Fila = {
   id: string; codigo: string; titulo: string; monto_estimado: number; moneda: string; prioridad: string; tipo_compra: string | null;
-  fecha_requerida: string; enviada_en: string; nivel_actual: number; niveles_total: number;
+  fecha_requerida: string; licitacion?: string; alerta_fragmentacion?: boolean; conocimiento_valor?: string | null; enviada_en: string; nivel_actual: number; niveles_total: number;
   solicitante: { nombre_completo: string } | null; area: { nombre: string } | null; centro: { codigo: string } | null;
 };
 
@@ -24,7 +25,7 @@ export default async function BandejaAprobacion() {
   const { data } = ids.length
     ? await supabase
         .from("solicitudes")
-        .select("id, codigo, titulo, monto_estimado, moneda, prioridad, tipo_compra, fecha_requerida, enviada_en, nivel_actual, niveles_total, solicitante:perfiles!solicitudes_solicitante_id_fkey(nombre_completo), area:areas(nombre), centro:centros_costo(codigo)")
+        .select("id, codigo, titulo, licitacion, alerta_fragmentacion, conocimiento_valor, monto_estimado, moneda, prioridad, tipo_compra, fecha_requerida, enviada_en, nivel_actual, niveles_total, solicitante:perfiles!solicitudes_solicitante_id_fkey(nombre_completo), area:areas(nombre), centro:centros_costo(codigo)")
         .in("id", ids)
         .order("enviada_en")
     : { data: [] };
@@ -37,7 +38,7 @@ export default async function BandejaAprobacion() {
         {filas.map((f) => (
           <tr key={f.id}>
             <Celda className="whitespace-nowrap font-mono text-xs"><Link href={`/solicitudes/${f.id}`} className="text-blue-800 hover:underline">{f.codigo}</Link></Celda>
-            <Celda><Link href={`/solicitudes/${f.id}`} className="hover:underline">{f.titulo}</Link></Celda>
+            <Celda><Link href={`/solicitudes/${f.id}`} className="hover:underline">{f.titulo}</Link><MarcaLicitacion licitacion={f.licitacion} alerta={f.alerta_fragmentacion} conocimiento={f.conocimiento_valor} /></Celda>
             <Celda>{f.solicitante?.nombre_completo}</Celda>
             <Celda>{f.area?.nombre} · {f.centro?.codigo}</Celda>
             <Celda className="whitespace-nowrap text-right">{dinero(f.monto_estimado, f.moneda)}</Celda>

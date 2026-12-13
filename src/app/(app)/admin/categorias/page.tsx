@@ -54,7 +54,7 @@ export default async function PaginaCategorias() {
                           <Campo etiqueta="Nombre"><Entrada name="nombre" defaultValue={c.nombre} required /></Campo>
                           <Campo etiqueta="Descripción"><Entrada name="descripcion" defaultValue={c.descripcion ?? ""} /></Campo>
                           <Campo etiqueta="Comprador por defecto"><Selector name="comprador_defecto_id" defaultValue={c.comprador_defecto_id ?? ""}>{opciones}</Selector></Campo>
-                          <Campo etiqueta="Tipo de compra sugerido" ayuda="Se propone al solicitante; él puede cambiarlo. Define el plazo (recurrente o no recurrente)."><Selector name="tipo_compra_defecto" defaultValue={c.tipo_compra_defecto ?? ""}><option value="">Sin sugerencia</option><option value="RECURRENTE">Recurrente</option><option value="NO_RECURRENTE">No recurrente</option></Selector></Campo>
+                          <Campo etiqueta="Tipo de compra sugerido" ayuda="Se propone al solicitante; él puede cambiarlo. Define el plazo (recurrente o no recurrente)."><Selector name="tipo_compra_defecto" defaultValue={c.tipo_compra_defecto ?? ""}><option value="">Sin sugerencia</option><option value="RECURRENTE">Recurrente</option><option value="NO_RECURRENTE">No recurrente</option><option value="PROYECTO_INVERSION">Proyecto / inversión</option></Selector></Campo>
                           <Campo etiqueta="Días hábiles de compra" ayuda="Solo si esta categoría tarda más que el plazo estándar (p. ej. importaciones)."><Entrada name="dias_atencion" type="number" min={1} max={365} defaultValue={c.dias_atencion ?? ""} /></Campo>
                           <Campo etiqueta="Guía para la ficha técnica" ayuda="Qué debe detallar el solicitante en esta categoría."><Entrada name="guia_ficha" maxLength={1000} defaultValue={c.guia_ficha ?? ""} /></Campo>
                         </FormularioCatalogo>
@@ -64,7 +64,7 @@ export default async function PaginaCategorias() {
                   {c.descripcion && <p className="text-xs text-slate-500">{c.descripcion}</p>}
                 </Celda>
                 <Celda>{c.comprador?.nombre_completo ?? "—"}</Celda>
-                <Celda>{c.tipo_compra_defecto === "RECURRENTE" ? "Recurrente" : c.tipo_compra_defecto === "NO_RECURRENTE" ? "No recurrente" : "—"}</Celda>
+                <Celda>{c.tipo_compra_defecto === "RECURRENTE" ? "Recurrente" : c.tipo_compra_defecto === "NO_RECURRENTE" ? "No recurrente" : c.tipo_compra_defecto === "PROYECTO_INVERSION" ? "Proyecto / inversión" : "—"}</Celda>
                 <Celda>{c.dias_atencion ?? "—"}</Celda>
                 <Celda>{c.activo ? <Etiqueta color="verde">Activa</Etiqueta> : <Etiqueta>Inactiva</Etiqueta>}</Celda>
                 {esAdmin && <Celda><BotonEstado id={c.id} activo={c.activo} accion={cambiarEstado} /></Celda>}
@@ -78,7 +78,7 @@ export default async function PaginaCategorias() {
               <Campo etiqueta="Nombre" ayuda="Ejemplo: Tecnología, Servicios generales"><Entrada name="nombre" required maxLength={120} /></Campo>
               <Campo etiqueta="Descripción"><Entrada name="descripcion" maxLength={500} /></Campo>
               <Campo etiqueta="Comprador por defecto"><Selector name="comprador_defecto_id" defaultValue="">{opciones}</Selector></Campo>
-              <Campo etiqueta="Tipo de compra sugerido" ayuda="Se propone al solicitante; él puede cambiarlo. Define el plazo (recurrente o no recurrente)."><Selector name="tipo_compra_defecto" defaultValue=""><option value="">Sin sugerencia</option><option value="RECURRENTE">Recurrente</option><option value="NO_RECURRENTE">No recurrente</option></Selector></Campo>
+              <Campo etiqueta="Tipo de compra sugerido" ayuda="Se propone al solicitante; él puede cambiarlo. Define el plazo (recurrente o no recurrente)."><Selector name="tipo_compra_defecto" defaultValue=""><option value="">Sin sugerencia</option><option value="RECURRENTE">Recurrente</option><option value="NO_RECURRENTE">No recurrente</option><option value="PROYECTO_INVERSION">Proyecto / inversión</option></Selector></Campo>
               <Campo etiqueta="Días hábiles de compra" ayuda="Solo si tarda más que el plazo estándar."><Entrada name="dias_atencion" type="number" min={1} max={365} /></Campo>
               <Campo etiqueta="Guía para la ficha técnica" ayuda="Ej.: Tecnología: procesador, memoria, almacenamiento, sistema operativo, garantía en sitio."><Entrada name="guia_ficha" maxLength={1000} /></Campo>
             </FormularioCatalogo>
