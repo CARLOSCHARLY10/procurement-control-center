@@ -2,11 +2,11 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
-  APOYOS, CRITERIOS_RAPIDOS, EJEMPLOS, EMPRESA, MENSAJES_PRESUPUESTO, NECESIDADES, NOMBRE_APOYO, NOMBRE_NECESIDAD, OPCIONES_DISPONIBILIDAD,
+  APOYOS, APROBACION_URGENCIA, MULETILLAS, CRITERIOS_RAPIDOS, EFECTOS_URGENCIA, EJEMPLOS, HECHOS_URGENCIA, MENSAJE_APROBACION_URGENCIA, RESPALDOS_URGENCIA, EMPRESA, MENSAJES_PRESUPUESTO, NECESIDADES, NOMBRE_APOYO, NOMBRE_NECESIDAD, OPCIONES_DISPONIBILIDAD,
   OPCIONES_PLANIFICACION, OPCIONES_VALOR, ORIENTACION, UNIDADES, type NecesidadTipo, type Pregunta,
 } from "@/lib/asistente/catalogo";
 import {
-  apoyoRecomendado, bloqueosDelPaso, estadoInicial, OBLIGATORIAS, primeraEtapaIncompleta, evaluarLicitacion, generarDescripcion, generarEspecificaciones, montoTotal, necesidadSugerida, normalizar,
+  apoyoRecomendado, bloqueosDelPaso, componerImpacto, componerJustificacion, estadoInicial, nombreAprobacionUrgencia, OBLIGATORIAS, primeraEtapaIncompleta, evaluarLicitacion, generarDescripcion, generarEspecificaciones, montoTotal, necesidadSugerida, normalizar,
   pendientesDeConfirmar, preguntasCondicionales, recomendarEstudio, revisar, temasDetectados, tipoRecomendado, type EstadoAsistente, type Hallazgo,
 } from "@/lib/asistente/motor";
 import { diasCompra, fechaLegible, sumarDiasHabiles, type CategoriaFicha, type CriterioPrioridad, type Plazo } from "@/lib/plazos";
@@ -15,6 +15,8 @@ import { TEMAS } from "@/lib/asistente/catalogo";
 import { enviarAsistente, guardarAsistente } from "./acciones";
 import { AdjuntosAsistente } from "./AdjuntosAsistente";
 import { GuiaTexto } from "./GuiaTexto";
+import { CorreosInformar } from "./CorreosInformar";
+import { informeSolicitud } from "@/lib/asistente/correo";
 
 type Centro = { id: string; nombre: string; area_id: string | null };
 
@@ -40,6 +42,26 @@ const TITULO_POR_NECESIDAD: Record<NecesidadTipo, [string, string]> = {
 function agregarFrase(texto: string, frase: string) {
   const base = texto.trim().replace(/[.;,\s]+$/, "");
   return base ? `${base}; ${frase.charAt(0).toLowerCase()}${frase.slice(1)}.` : `${frase}.`;
+}
+/** Agrega una oración completa a un texto. */
+function agregarOracion(texto: string, frase: string) {
+  const base = texto.trim().replace(/[;,\s]+$/, "");
+  return base ? `${base.replace(/\.?$/, ".")} ${frase}.` : `${frase}.`;
+}
+
+/** Frases rápidas de un clic: el solicitante elige y luego puede editar. */
+function Rapidas({ opciones, elegir, ocultar = "", etiqueta = "Rápido:" }: { opciones: readonly string[]; elegir: (v: string) => void; ocultar?: string; etiqueta?: string }) {
+  const ya = normalizar(ocultar);
+  const visibles = opciones.filter((o) => !ya.includes(normalizar(o)));
+  if (!visibles.length) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-xs" data-rapidas>
+      <span className="text-slate-500">{etiqueta}</span>
+      {visibles.map((o) => (
+        <button key={o} type="button" onClick={() => elegir(o)} className="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-slate-700 hover:border-blue-400 hover:text-blue-800">+ {o}</button>
+      ))}
+    </div>
+  );
 }
 
 function Marca({ opcional, recomendado }: { opcional?: boolean; recomendado?: boolean }) {
@@ -120,12 +142,21 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
   usuario: { id: string; nombre: string; areaId: string | null; areaNombre: string | null; ubicaciones: string[] }; adjuntosIniciales: number;
 }) {
   const router = useRouter();
+  // Tipo de compra automático: mientras el solicitante no lo cambie, sigue a sus respuestas
+  const conTipo = (x: EstadoAsistente): EstadoAsistente => {
+    if (x.tipo_confirmado && x.tipo_compra) return x;
+    const tipo = tipoRecomendado(x, categorias.find((c) => c.id === x.categoria_id)?.tipo_compra_defecto).tipo;
+    return x.tipo_compra === tipo && !x.tipo_confirmado ? x : { ...x, tipo_compra: tipo, tipo_confirmado: false };
+  };
   const [e, setE] = useState<EstadoAsistente>(() => {
-    const base = inicial ?? estadoInicial();
+    const base0 = { ...estadoInicial(), ...(inicial ?? {}) };
+    // La cantidad y el alcance ya no pueden quedar pendientes (borradores anteriores)
+    const base = { ...base0, pendientes: base0.pendientes.filter((p) => p !== "CANTIDAD" && p !== "ALCANCE") };
     // Si el área del usuario tiene un solo centro de costo, se sugiere (se puede cambiar)
     const propios = centros.filter((c) => usuario.areaId && c.area_id === usuario.areaId);
-    return !base.centro_costo_id && propios.length === 1 ? { ...base, centro_costo_id: propios[0].id } : base;
+    return conTipo(!base.centro_costo_id && propios.length === 1 ? { ...base, centro_costo_id: propios[0].id } : base);
   });
+  const [cambiarTipo, setCambiarTipo] = useState(false);
   const [orientar, setOrientar] = useState(false);
   const [guardado, setGuardado] = useState<{ cuando?: string; error?: string; guardando?: boolean }>({});
   const [adjuntos, setAdjuntos] = useState(adjuntosIniciales);
@@ -135,9 +166,19 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
   const clave = `pcc-asistente:${usuario.id}:${e.id ?? "nuevo"}`;
   const arriba = useRef<HTMLDivElement>(null);
 
-  const cambiar = (c: Partial<EstadoAsistente>) => setE((x) => ({ ...x, ...c }));
-  const resp = (id: string, v: string) => setE((x) => ({ ...x, r: { ...x.r, [id]: v } }));
+  const cambiar = (c: Partial<EstadoAsistente>) => setE((x) => conTipo({ ...x, ...c }));
+  const resp = (id: string, v: string) => setE((x) => conTipo({ ...x, r: { ...x.r, [id]: v } }));
   const pend = (k: string, activo: boolean) => setE((x) => ({ ...x, pendientes: activo ? [...new Set([...x.pendientes, k])] : x.pendientes.filter((p) => p !== k) }));
+  /** Respuestas de la urgencia: arman los textos mientras el solicitante no los haya escrito a mano. */
+  const urg = (id: string, v: string) => setE((x) => {
+    const y = { ...x, r: { ...x.r, [id]: v } };
+    const j0 = componerJustificacion(x), i0 = componerImpacto(x);
+    return {
+      ...y,
+      justificacion_urgencia: !x.justificacion_urgencia.trim() || x.justificacion_urgencia === j0 ? componerJustificacion(y) : x.justificacion_urgencia,
+      impacto_no_compra: !x.impacto_no_compra.trim() || x.impacto_no_compra === i0 ? componerImpacto(y) : x.impacto_no_compra,
+    };
+  });
 
   // Copia local por si se cierra el navegador antes de guardar (los documentos nunca se guardan aquí)
   useEffect(() => {
@@ -175,9 +216,9 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
   const tipoPlazo = e.tipo_compra || recomendado.tipo;
   const dias = diasCompra(plazos, e.urgente ? "URGENTE" : "NORMAL", tipoPlazo, categoria);
   const minima = sumarDiasHabiles(hoy, dias);
-  const hallazgos = revisar(e, hoy, minima);
+  const hallazgos = revisar(e, hoy, minima, adjuntos);
   // Lo que impide pasar de esta etapa (en la última: lo que impide enviar)
-  const bloqueosPaso = bloqueosDelPaso(e, hoy, e.paso, minima);
+  const bloqueosPaso = bloqueosDelPaso(e, hoy, e.paso, minima, adjuntos);
   const faltanParaEnviar = hallazgos.filter((h) => h.tipo === "falta");
   const [intento, setIntento] = useState<number | null>(null);
   const errores = new Map(intento === e.paso ? bloqueosPaso.filter((b) => b.campo).map((b) => [b.campo!, b.texto] as const) : []);
@@ -198,7 +239,6 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
   }
 
   async function ir(paso: number) {
-    if (paso === 3 && !e.tipo_confirmado && !e.tipo_compra) cambiar({ tipo_compra: recomendado.tipo });
     if (paso === 5 && !e.apoyo_confirmado && !e.apoyo_compras.length) cambiar({ apoyo_compras: apoyoSug, estudio_mercado: !!estudio });
     const id = await guardar(paso);
     if (paso === 6 && !id) { setGuardado({ error: "Para adjuntar archivos primero indica qué necesitas (etapa 2)." }); return; }
@@ -218,12 +258,12 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
 
   /** Avanza solo si los datos obligatorios de la etapa están completos y claros. */
   async function avanzar(destino = e.paso + 1) {
-    const incompleta = primeraEtapaIncompleta(e, hoy, destino, minima);
+    const incompleta = primeraEtapaIncompleta(e, hoy, destino, minima, adjuntos);
     if (incompleta === null) { setIntento(null); await ir(destino); return; }
     if (incompleta !== e.paso) await ir(incompleta);
     else if (e.titulo.trim().length >= 3) void guardar(e.paso); // se guarda el avance aunque no pueda continuar
     setIntento(incompleta);
-    señalar(revisar(e, hoy, minima).find((h) => h.tipo === "falta" && h.paso === incompleta)?.campo);
+    señalar(revisar(e, hoy, minima, adjuntos).find((h) => h.tipo === "falta" && h.paso === incompleta)?.campo);
   }
 
   /** Desde el resumen: ir a la etapa de un dato pendiente y marcarlo. */
@@ -251,7 +291,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
         <Aviso tono="alerta">
           <p>Encontramos un registro que no alcanzaste a guardar ({new Date(recuperable.fecha).toLocaleString("es-EC", { timeZone: "America/Guayaquil" })}): <strong>{recuperable.estado.titulo || NOMBRE_NECESIDAD[recuperable.estado.necesidad_tipo as NecesidadTipo] || "sin título"}</strong>.</p>
           <div className="mt-2 flex gap-3">
-            <button type="button" className="font-medium text-blue-800 underline" onClick={() => { setE({ ...recuperable.estado, id: undefined }); setRecuperable(null); }}>Recuperar</button>
+            <button type="button" className="font-medium text-blue-800 underline" onClick={() => { setE(conTipo({ ...estadoInicial(), ...recuperable.estado, id: undefined })); setRecuperable(null); }}>Recuperar</button>
             <button type="button" className="text-slate-700 underline" onClick={() => { localStorage.removeItem(`pcc-asistente:${usuario.id}:nuevo`); setRecuperable(null); }}>Empezar de nuevo</button>
           </div>
         </Aviso>
@@ -344,11 +384,13 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                 <p className="text-xs text-slate-500"><Marca /> necesario para enviar (o márcalo como &quot;No lo sé&quot;) · <Marca recomendado /> ayuda a cotizar mejor · <Marca opcional /> si lo tienes</p>
                 <Campo campo="titulo" etiqueta={TITULO_POR_NECESIDAD[e.necesidad_tipo][0]} porque="Es el nombre corto con el que Compras y los aprobadores identificarán tu solicitud.">
                   <input aria-label="Qué necesitas" className={clase} maxLength={150} value={e.titulo} placeholder={TITULO_POR_NECESIDAD[e.necesidad_tipo][1]} onChange={(x) => cambiar({ titulo: x.target.value })} />
+                  {e.titulo.trim().length < 3 && <Rapidas etiqueta="Ejemplos frecuentes:" opciones={MULETILLAS.titulo[e.necesidad_tipo]} elegir={(v) => cambiar({ titulo: v })} />}
                   <GuiaTexto valor={e.titulo} campo="titulo" necesidad={e.necesidad_tipo} aplicar={(v) => cambiar({ titulo: v })} />
                 </Campo>
                 <Campo campo="problema" etiqueta="¿Qué problema o necesidad buscas resolver?" porque="Ayuda a Compras a proponer alternativas, incluso mejores que la que imaginas.">
                   <textarea aria-label="Problema o necesidad" rows={3} maxLength={2000} className={clase} value={e.problema} onChange={(x) => cambiar({ problema: x.target.value })}
                     placeholder="Ej.: los equipos actuales tienen más de 6 años y se bloquean al usar el sistema de pedidos." />
+                  <Rapidas etiqueta="Agrega con un clic:" opciones={MULETILLAS.problema} ocultar={e.problema} elegir={(v) => cambiar({ problema: agregarOracion(e.problema, v) })} />
                   <GuiaTexto valor={e.problema} campo="problema" necesidad={e.necesidad_tipo} aplicar={(v) => cambiar({ problema: v })} />
                 </Campo>
                 <details className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
@@ -359,30 +401,33 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Campo etiqueta="¿Para qué se utilizará?" opcional>
                     <input aria-label="Para qué se utilizará" className={clase} maxLength={500} value={e.uso} onChange={(x) => cambiar({ uso: x.target.value })} placeholder="Ej.: trabajo diario en campo" />
+                    {!e.uso && <Rapidas opciones={MULETILLAS.uso} elegir={(v) => cambiar({ uso: v })} />}
                     <GuiaTexto compacto valor={e.uso} campo="uso" obligatorio={false} aplicar={(v) => cambiar({ uso: v })} />
                   </Campo>
                   {!["ESTUDIO_MERCADO", "COMPARAR_OFERTAS"].includes(e.necesidad_tipo) && (
                     <Campo etiqueta="¿Quién lo utilizará?" opcional>
                       <input aria-label="Quién lo utilizará" className={clase} maxLength={300} value={e.usuarios} onChange={(x) => cambiar({ usuarios: x.target.value })} placeholder="Ej.: 10 asesores comerciales" />
+                      {!e.usuarios && <Rapidas opciones={MULETILLAS.usuarios} elegir={(v) => cambiar({ usuarios: v })} />}
                       <GuiaTexto compacto valor={e.usuarios} campo="usuarios" obligatorio={false} aplicar={(v) => cambiar({ usuarios: v })} />
                     </Campo>
                   )}
                 </div>
                 {e.necesidad_tipo === "PRODUCTO" && (
-                  <Campo campo="cantidad" etiqueta="¿Qué cantidad necesitas?" porque="Con la cantidad, Compras pide precios por volumen." noSe={{ activo: e.pendientes.includes("CANTIDAD"), cambiar: (v) => pend("CANTIDAD", v) }}>
+                  <Campo campo="cantidad" etiqueta="¿Qué cantidad necesitas?" porque="Con la cantidad, Compras pide precios por volumen.">
                     <div className="space-y-2">
                       {e.items.map((it, i) => (
                         <div key={i} className="grid grid-cols-6 gap-2">
                           <input aria-label={`Ítem ${i + 1}`} className={`${clase} col-span-6 sm:col-span-3`} maxLength={500} value={it.descripcion} placeholder={i === 0 ? e.titulo || "Producto" : "Otro producto"}
                             onChange={(x) => cambiar({ items: e.items.map((y, j) => (j === i ? { ...y, descripcion: x.target.value } : y)) })} />
-                          <input aria-label={`Cantidad ítem ${i + 1}`} type="number" min="0" step="any" className={`${clase} col-span-3 sm:col-span-1`} value={it.cantidad}
+                          <input aria-label={`Cantidad ítem ${i + 1}`} type="number" min="0" step="any" placeholder="Cant." className={`${clase} col-span-3 sm:col-span-1`} value={it.cantidad}
                             onChange={(x) => cambiar({ items: e.items.map((y, j) => (j === i ? { ...y, cantidad: x.target.value } : y)) })} />
                           <input aria-label={`Unidad ítem ${i + 1}`} list="unidades-asistente" className={`${clase} col-span-2 sm:col-span-1`} maxLength={20} value={it.unidad}
                             onChange={(x) => cambiar({ items: e.items.map((y, j) => (j === i ? { ...y, unidad: x.target.value } : y)) })} />
                           {e.items.length > 1 && <button type="button" className="text-xs text-red-700" onClick={() => cambiar({ items: e.items.filter((_, j) => j !== i) })}>Quitar</button>}
                         </div>
                       ))}
-                      <button type="button" className="text-sm text-blue-700 hover:underline" onClick={() => cambiar({ items: [...e.items, { descripcion: "", cantidad: "1", unidad: "UND", precio: "" }] })}>+ Agregar otro producto</button>
+                      <button type="button" className="text-sm text-blue-700 hover:underline" onClick={() => cambiar({ items: [...e.items, { descripcion: "", cantidad: "", unidad: "UND", precio: "" }] })}>+ Agregar otro producto</button>
+                      <Rapidas etiqueta="Cantidad rápida:" opciones={MULETILLAS.cantidades} elegir={(v) => cambiar({ items: e.items.map((y, j) => (j === 0 ? { ...y, cantidad: v } : y)) })} />
                       <datalist id="unidades-asistente">{UNIDADES.map((u) => <option key={u} value={u} />)}</datalist>
                       <p className="text-xs text-slate-500">Unidad: elige de la lista (UND, CAJA, RESMA, LITRO…) o escribe otra.</p>
                     </div>
@@ -396,8 +441,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                     <div key={g.grupo} className="space-y-4">
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{g.grupo}</p>
                       {g.preguntas.map((q) => <PreguntaDinamica key={q.id} q={q} necesidad={e.necesidad_tipo} valor={e.r[q.id] ?? ""} cambiar={(v) => resp(q.id, v)}
-                        noSe={q.id === "alcance" ? { activo: e.pendientes.includes("ALCANCE"), cambiar: (v) => pend("ALCANCE", v) }
-                          : q.id === "fecha_vencimiento" ? { activo: e.pendientes.includes("FECHA_VENCIMIENTO"), cambiar: (v) => pend("FECHA_VENCIMIENTO", v) } : undefined} />)}
+                        noSe={q.id === "fecha_vencimiento" ? { activo: e.pendientes.includes("FECHA_VENCIMIENTO"), cambiar: (v) => pend("FECHA_VENCIMIENTO", v) } : undefined} />)}
                     </div>
                   ))}
                 </Bloque>
@@ -408,6 +452,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                   <Campo campo="caracteristicas" etiqueta="¿Qué características son indispensables?" porque="Son las condiciones que toda oferta debe cumplir. Sin ellas, los proveedores cotizan cosas distintas."
                     ejemplo="Ej.: 16 GB de RAM, batería de 8 horas, garantía de 3 años en sitio." noSe={{ activo: e.pendientes.includes("ESPECIFICACIONES"), cambiar: (v) => pend("ESPECIFICACIONES", v) }}>
                     <textarea aria-label="Características indispensables" rows={3} maxLength={3000} className={clase} value={e.caracteristicas} onChange={(x) => cambiar({ caracteristicas: x.target.value })} />
+                    <Rapidas etiqueta="Agrega con un clic:" opciones={MULETILLAS.caracteristicas[e.necesidad_tipo]} ocultar={e.caracteristicas} elegir={(v) => cambiar({ caracteristicas: agregarFrase(e.caracteristicas, v) })} />
                     <GuiaTexto valor={e.caracteristicas} campo="caracteristicas" necesidad={e.necesidad_tipo} aplicar={(v) => cambiar({ caracteristicas: v })} />
                   </Campo>
                 )}
@@ -415,11 +460,9 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                   <Campo campo="ubicacion" etiqueta="¿En qué ubicación se requiere?" opcional={e.necesidad_tipo === "ESTUDIO_MERCADO"} noSe={{ activo: e.pendientes.includes("LUGAR_ENTREGA"), cambiar: (v) => pend("LUGAR_ENTREGA", v) }}>
                     <input aria-label="Ubicación" className={clase} maxLength={300} value={e.ubicacion} onChange={(x) => cambiar({ ubicacion: x.target.value })} placeholder="Ej.: Oficina matriz, Guayaquil" />
                     <GuiaTexto compacto valor={e.ubicacion} campo="ubicacion" aplicar={(v) => cambiar({ ubicacion: v })} />
-                    {usuario.ubicaciones.length > 0 && !e.ubicacion && (
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                        <span className="text-slate-500">Usadas antes:</span>
-                        {usuario.ubicaciones.map((u) => <button key={u} type="button" onClick={() => cambiar({ ubicacion: u })} className="rounded-full border border-slate-300 px-2 py-0.5 text-slate-700 hover:border-blue-400">{u}</button>)}
-                      </div>
+                    {!e.ubicacion && (
+                      <Rapidas etiqueta={usuario.ubicaciones.length ? "Usadas antes y frecuentes:" : "Frecuentes:"}
+                        opciones={[...new Set([...usuario.ubicaciones, ...MULETILLAS.ubicacion])]} elegir={(v) => cambiar({ ubicacion: v })} />
                     )}
                   </Campo>
                   <Campo etiqueta="¿Conoces algún proveedor o lo has usado antes?" opcional porque="Solo como referencia: Compras podrá invitar a otros proveedores.">
@@ -459,38 +502,86 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
 
           {e.paso === 3 && (
             <>
-              <Bloque campos={["tipo"]} titulo="Tipo de compra" descripcion="No necesitas conocer la terminología: te recomendamos una opción según tus respuestas y puedes corregirla.">
-                <Aviso tono="exito">💡 Te recomendamos <strong>{TIPOS[recomendado.tipo].nombre}</strong> porque {recomendado.motivo}</Aviso>
-                <div className="grid gap-3 md:grid-cols-3" role="radiogroup" aria-label="Tipo de compra">
-                  {(Object.keys(TIPOS) as (keyof typeof TIPOS)[]).map((k) => (
-                    <button key={k} type="button" role="radio" aria-checked={e.tipo_compra === k} onClick={() => cambiar({ tipo_compra: k, tipo_confirmado: true })}
-                      className={`rounded-xl border p-4 text-left text-sm transition ${e.tipo_compra === k ? "border-blue-600 bg-blue-50 ring-2 ring-blue-600/20" : "border-slate-200 hover:border-blue-300"}`}>
-                      <span className="flex items-center justify-between font-semibold text-slate-900">{TIPOS[k].nombre}{recomendado.tipo === k && <span className="rounded-full bg-emerald-100 px-2 text-[11px] text-emerald-800">Recomendado</span>}</span>
-                      <span className="mt-1 block text-xs text-slate-700">{TIPOS[k].detalle}</span>
-                      <span className="mt-1 block text-xs text-slate-500">Ej.: {TIPOS[k].ejemplos}</span>
-                      <span className="mt-2 block text-xs font-medium text-blue-800">{diasCompra(plazos, "NORMAL", k, categoria)} días hábiles de compra</span>
-                    </button>
-                  ))}
-                </div>
+              <Bloque campos={["tipo"]} titulo="Tipo de compra" descripcion="Lo identificamos automáticamente con tus respuestas. No necesitas conocer la terminología.">
+                {e.tipo_compra && (
+                  <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm" data-tipo-automatico={!e.tipo_confirmado || undefined}>
+                    <p className="text-slate-900">
+                      {e.tipo_confirmado ? "Tipo de compra elegido por ti:" : "Tipo de compra identificado:"} <strong>{TIPOS[e.tipo_compra].nombre}</strong>
+                      {!e.tipo_confirmado && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] text-emerald-800">Automático</span>}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-700">{e.tipo_confirmado ? TIPOS[e.tipo_compra].detalle : `Porque ${recomendado.motivo}`} Plazo de Compras: {diasCompra(plazos, "NORMAL", e.tipo_compra, categoria)} días hábiles.</p>
+                    <div className="mt-2 flex flex-wrap gap-4 text-xs">
+                      <button type="button" className="font-medium text-blue-700 underline" onClick={() => setCambiarTipo((v) => !v)}>{cambiarTipo ? "Ocultar opciones" : "¿No es correcto? Cambiar el tipo"}</button>
+                      {e.tipo_confirmado && <button type="button" className="text-slate-700 underline" onClick={() => { cambiar({ tipo_confirmado: false }); setCambiarTipo(false); }}>Volver al tipo automático ({TIPOS[recomendado.tipo].nombre})</button>}
+                    </div>
+                  </div>
+                )}
+                {cambiarTipo && (
+                  <div className="grid gap-3 md:grid-cols-3" role="radiogroup" aria-label="Tipo de compra">
+                    {(Object.keys(TIPOS) as (keyof typeof TIPOS)[]).map((k) => (
+                      <button key={k} type="button" role="radio" aria-checked={e.tipo_compra === k} onClick={() => { cambiar({ tipo_compra: k, tipo_confirmado: k !== recomendado.tipo }); setCambiarTipo(false); }}
+                        className={`rounded-xl border p-4 text-left text-sm transition ${e.tipo_compra === k ? "border-blue-600 bg-blue-50 ring-2 ring-blue-600/20" : "border-slate-200 hover:border-blue-300"}`}>
+                        <span className="flex items-center justify-between font-semibold text-slate-900">{TIPOS[k].nombre}{recomendado.tipo === k && <span className="rounded-full bg-emerald-100 px-2 text-[11px] text-emerald-800">Automático</span>}</span>
+                        <span className="mt-1 block text-xs text-slate-700">{TIPOS[k].detalle}</span>
+                        <span className="mt-1 block text-xs text-slate-500">Ej.: {TIPOS[k].ejemplos}</span>
+                        <span className="mt-2 block text-xs font-medium text-blue-800">{diasCompra(plazos, "NORMAL", k, categoria)} días hábiles de compra</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <p className="text-xs text-slate-500">La licitación no es un tipo de compra: se activa sola cuando el valor total alcanza USD 50.000.</p>
               </Bloque>
               <Bloque titulo="¿Es una urgencia?" descripcion="Solo si hay riesgo para personas, la operación se detiene (o se detendrá en menos de 72 h), una sanción legal inminente o una emergencia. La falta de planificación no la convierte en urgente.">
                 <Chips nombre="Es urgente" opciones={[["NO", "No, es una compra planificada"], ["SI", "Sí, es urgente"]]} valor={e.urgente ? "SI" : "NO"} cambiar={(v) => cambiar({ urgente: v === "SI" })} />
                 {e.urgente && (
-                  <div className="space-y-4">
+                  <div className="space-y-5">
+                    <Aviso tono="alerta"><strong>Aprobación de la alta gerencia:</strong> {MENSAJE_APROBACION_URGENCIA}</Aviso>
+                    <Campo campo="urg_aprobacion" etiqueta="¿Ya cuentas con esa aprobación?">
+                      <Chips nombre="Aprobación de la gerencia" opciones={APROBACION_URGENCIA} valor={e.r.urg_aprobacion ?? ""} cambiar={(v) => resp("urg_aprobacion", v)} />
+                    </Campo>
                     <Campo campo="criterio_urgencia" etiqueta="Criterio que justifica la urgencia">
                       <select aria-label="Criterio de urgencia" className={clase} value={e.criterio_prioridad_id} onChange={(x) => cambiar({ criterio_prioridad_id: x.target.value })}>
                         <option value="">Selecciona el criterio…</option>
                         {criterios.filter((c) => c.prioridad === "URGENTE").map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
                       </select>
                     </Campo>
-                    <Campo campo="justificacion_urgencia" etiqueta="¿Qué pasó? (hechos concretos)" ejemplo="Ej.: el sello de la bomba gotea desde el lunes; mantenimiento estima falla total en 10 días.">
-                      <textarea aria-label="Justificación de la urgencia" rows={2} maxLength={2000} className={clase} value={e.justificacion_urgencia} onChange={(x) => cambiar({ justificacion_urgencia: x.target.value })} />
-                      <GuiaTexto valor={e.justificacion_urgencia} campo="justificacion_urgencia" aplicar={(v) => cambiar({ justificacion_urgencia: v })} />
+                    <Campo campo="justificacion_urgencia" etiqueta="¿Qué pasó?" porque="Elige las opciones y armamos el texto por ti. Puedes ajustarlo al final.">
+                      <Chips nombre="Qué ocurrió" opciones={HECHOS_URGENCIA.map(([k, l]) => [k, l] as const)} valor={e.r.urg_hecho ?? ""} cambiar={(v) => urg("urg_hecho", v)} />
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <label className="text-xs text-slate-700">¿Cuándo ocurrió?
+                          <input aria-label="Fecha del hecho" type="date" max={hoy} className={`${clase} mt-1`} value={e.r.urg_fecha ?? ""} onChange={(x) => urg("urg_fecha", x.target.value)} />
+                        </label>
+                        <label className="text-xs text-slate-700">¿Qué equipo, lugar o insumo?
+                          <input aria-label="Detalle del hecho" maxLength={200} className={`${clase} mt-1`} placeholder="Ej.: bomba de agua principal" value={e.r.urg_detalle ?? ""} onChange={(x) => urg("urg_detalle", x.target.value)} />
+                        </label>
+                        <label className="text-xs text-slate-700">¿Quién lo reportó?
+                          <input aria-label="Quién lo reportó" maxLength={150} className={`${clase} mt-1`} placeholder="Ej.: jefe de mantenimiento" value={e.r.urg_detecto ?? ""} onChange={(x) => urg("urg_detecto", x.target.value)} />
+                        </label>
+                      </div>
+                      <p className="text-xs text-slate-700">¿Qué lo respalda?</p>
+                      <Chips nombre="Respaldo de la urgencia" opciones={RESPALDOS_URGENCIA.map((r) => [r, r] as const)} valor={e.r.urg_respaldo ?? ""} cambiar={(v) => urg("urg_respaldo", v)} />
+                      <label className="block text-xs text-slate-700">Texto que verá Compras (puedes ajustarlo)
+                        <textarea aria-label="Justificación de la urgencia" rows={2} maxLength={2000} className={`${clase} mt-1`} value={e.justificacion_urgencia} onChange={(x) => cambiar({ justificacion_urgencia: x.target.value })} />
+                      </label>
+                      <GuiaTexto compacto valor={e.justificacion_urgencia} campo="justificacion_urgencia" aplicar={(v) => cambiar({ justificacion_urgencia: v })} />
                     </Campo>
                     <Campo campo="impacto_no_compra" etiqueta="¿Qué pasa si no llega a tiempo?">
-                      <input aria-label="Impacto de no comprar" className={clase} maxLength={1000} value={e.impacto_no_compra} onChange={(x) => cambiar({ impacto_no_compra: x.target.value })} />
-                      <GuiaTexto valor={e.impacto_no_compra} campo="impacto_no_compra" aplicar={(v) => cambiar({ impacto_no_compra: v })} />
+                      <Chips nombre="Consecuencia de no comprar" opciones={EFECTOS_URGENCIA.map(([k, l]) => [k, l] as const)} valor={e.r.urg_efecto ?? ""} cambiar={(v) => urg("urg_efecto", v)} />
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="text-xs text-slate-700">¿Hasta cuándo puede esperar?
+                          <input aria-label="Fecha límite" type="date" min={hoy} className={`${clase} mt-1`} value={e.r.urg_limite ?? ""} onChange={(x) => urg("urg_limite", x.target.value)} />
+                        </label>
+                        <label className="text-xs text-slate-700">¿A quién o cuánto afecta?
+                          <input aria-label="A quién afecta" maxLength={200} className={`${clase} mt-1`} placeholder="Ej.: 40 operarios de la línea 2" value={e.r.urg_afecta ?? ""} onChange={(x) => urg("urg_afecta", x.target.value)} />
+                        </label>
+                      </div>
+                      <label className="block text-xs text-slate-700">Texto que verá Compras (puedes ajustarlo)
+                        <textarea aria-label="Impacto de no comprar" rows={2} maxLength={1000} className={`${clase} mt-1`} value={e.impacto_no_compra} onChange={(x) => cambiar({ impacto_no_compra: x.target.value })} />
+                      </label>
+                      <GuiaTexto compacto valor={e.impacto_no_compra} campo="impacto_no_compra" aplicar={(v) => cambiar({ impacto_no_compra: v })} />
+                    </Campo>
+                    <Campo campo="correos_informar" etiqueta="¿A quién debemos informar?" opcional porque="Por ejemplo, a la Gerencia General o Financiera y a tu jefatura. Al enviar la solicitud les llegará automáticamente un resumen.">
+                      <CorreosInformar valor={e.correos_informar} cambiar={(v) => cambiar({ correos_informar: v })} />
                     </Campo>
                     <Aviso tono="alerta">Una compra urgente necesita un documento de respaldo. Podrás adjuntarlo en la etapa 6.</Aviso>
                   </div>
@@ -610,7 +701,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
           )}
 
           {e.paso === 6 && (
-            <Bloque titulo="Adjunta información que nos ayude a entender mejor lo que necesitas"
+            <Bloque campos={["adjuntos"]} titulo="Adjunta información que nos ayude a entender mejor lo que necesitas"
               descripcion="Cotizaciones de referencia, fichas técnicas, términos de referencia, fotografías de equipos o instalaciones, contratos anteriores…">
               {e.id ? <AdjuntosAsistente solicitudId={e.id} alCambiar={setAdjuntos} /> : <Aviso tono="alerta">Para adjuntar archivos primero indica qué necesitas en la etapa 2.</Aviso>}
               <p className="text-xs text-slate-500">Los archivos se guardan en el almacenamiento privado de la plataforma, ligados a esta solicitud, con tu nombre y la fecha. Solo los ven quienes pueden ver la solicitud.</p>
@@ -663,7 +754,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
             <p className="font-semibold text-slate-900">Estado del requerimiento</p>
             <dl className="mt-2 space-y-2">
               <div className="flex justify-between gap-2"><dt className="text-slate-500">Necesidad</dt><dd className="text-right">{e.necesidad_tipo ? NOMBRE_NECESIDAD[e.necesidad_tipo] : "—"}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-slate-500">Tipo de compra</dt><dd className="text-right">{e.tipo_compra ? TIPOS[e.tipo_compra].nombre : `Sugerido: ${TIPOS[recomendado.tipo].nombre}`}{e.urgente && " · Urgente"}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-slate-500">Tipo de compra</dt><dd className="text-right">{e.tipo_compra ? `${TIPOS[e.tipo_compra].nombre}${e.tipo_confirmado ? "" : " (automático)"}` : "Por identificar"}{e.urgente && " · Urgente"}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-slate-500">Valor estimado</dt><dd className="text-right">{total > 0 ? dinero(total) : "Por determinar"}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-slate-500">Licitación</dt>
                 <dd className={`text-right font-medium ${licitacion.estado === "REQUIERE" ? "text-red-700" : licitacion.estado === "NO_REQUIERE" ? "text-emerald-700" : "text-amber-700"}`}>
@@ -719,6 +810,7 @@ function Resumen({ e, cambiar, ir, corregir, centros, categorias, criterios, usu
     ["Responsable", usuario.nombre, 0],
     ["Necesidad", e.necesidad_tipo ? NOMBRE_NECESIDAD[e.necesidad_tipo] : P, 1],
     ["Tipo de compra", <>{e.tipo_compra ? TIPOS[e.tipo_compra].nombre : P}{e.urgente && <span className="ml-2 rounded bg-red-100 px-1.5 text-xs text-red-800">Urgente · {criterios.find((c) => c.id === e.criterio_prioridad_id)?.nombre ?? "sin criterio"}</span>}</>, 3],
+    ...(e.urgente ? [["Aprobación de la alta gerencia", nombreAprobacionUrgencia(e.r.urg_aprobacion) ?? P, 3] as [string, ReactNode, number]] : []),
     ["Producto o servicio requerido", v(e.titulo), 2],
     ["Categoría", categorias.find((c) => c.id === e.categoria_id)?.nombre ?? P, 2],
     ["Justificación", v(e.justificacion || e.problema), 2],
@@ -755,6 +847,26 @@ function Resumen({ e, cambiar, ir, corregir, centros, categorias, criterios, usu
         <textarea aria-label="Descripción estructurada" rows={8} maxLength={4000} className={clase} value={e.descripcion_editada ?? descripcionGenerada} onChange={(x) => cambiar({ descripcion_editada: x.target.value })} />
         {e.descripcion_editada !== null && <GuiaTexto valor={e.descripcion_editada} campo="descripcion" necesidad={e.necesidad_tipo} compacto aplicar={(v) => cambiar({ descripcion_editada: v })} />}
         {e.descripcion_editada !== null && <button type="button" className="text-xs text-blue-700 underline" onClick={() => cambiar({ descripcion_editada: null })}>Volver a la descripción generada</button>}
+      </Bloque>
+      <Bloque campos={["correos_informar"]} titulo="Personas a informar por correo" descripcion="Opcional. Al confirmar y enviar, les llegará automáticamente un resumen de esta solicitud.">
+        <CorreosInformar valor={e.correos_informar} cambiar={(v) => cambiar({ correos_informar: v })} />
+        <details className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
+          <summary className="cursor-pointer font-medium text-blue-800">Ver el resumen que recibirán</summary>
+          {(() => {
+            const informe = informeSolicitud(e, {
+              codigo: null, empresa: EMPRESA, solicitante: usuario.nombre, area: usuario.areaNombre,
+              categoria: categorias.find((c) => c.id === e.categoria_id)?.nombre ?? null,
+              criterioUrgencia: criterios.find((c) => c.id === e.criterio_prioridad_id)?.nombre ?? null,
+              licitacion: licitacion.motivo, total, adjuntos, url: null, fechaEnvio: "día del envío",
+            });
+            return (
+              <div className="mt-2 space-y-1">
+                <p className="text-xs text-slate-600"><span className="font-medium">Asunto:</span> {informe.asunto}</p>
+                <pre className="whitespace-pre-wrap font-sans text-xs text-slate-800">{informe.texto}</pre>
+              </div>
+            );
+          })()}
+        </details>
       </Bloque>
       {faltan.length > 0 && (
         <Aviso tono="error">

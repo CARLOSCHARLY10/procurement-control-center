@@ -234,3 +234,70 @@ export const CRITERIOS_RAPIDOS: Record<NecesidadTipo, string[]> = {
 
 /** Unidades de medida sugeridas para los ítems. */
 export const UNIDADES = ["UND", "CAJA", "PAQUETE", "RESMA", "JUEGO", "KIT", "GALÓN", "LITRO", "KG", "METRO", "M2", "SERV", "MES"];
+
+/** Urgencia: qué ocurrió (etiqueta, frase con la que se arma la justificación). */
+export const HECHOS_URGENCIA = [
+  ["FALLA_EQUIPO", "Falla de un equipo", "falló un equipo crítico"],
+  ["DANO_INSTALACION", "Daño en instalaciones", "se produjo un daño en las instalaciones"],
+  ["RIESGO_PERSONAS", "Riesgo para personas", "se identificó un riesgo para la seguridad de las personas"],
+  ["AUTORIDAD", "Notificación de una autoridad", "se recibió una notificación de una autoridad con plazo inmediato"],
+  ["DESABASTECIMIENTO", "Se agotó un insumo crítico", "se agotó un insumo crítico para la operación"],
+  ["EMERGENCIA", "Emergencia o siniestro", "ocurrió una emergencia o siniestro"],
+  ["OTRO", "Otro hecho imprevisto", "ocurrió un hecho imprevisto"],
+] as const;
+export const RESPALDOS_URGENCIA = ["Informe técnico", "Fotografías", "Notificación oficial", "Correo o reporte del área"] as const;
+/** Urgencia: qué pasa si no llega a tiempo. */
+export const EFECTOS_URGENCIA = [
+  ["OPERACION", "Se detiene la operación", "se detiene la operación"],
+  ["PERSONAS", "Riesgo para personas", "se mantiene un riesgo para la seguridad de las personas"],
+  ["SANCION", "Multa o sanción", "la empresa puede recibir una multa o sanción"],
+  ["VENTAS", "Pérdida de ventas o clientes", "se pierden ventas o clientes"],
+  ["CONTRATO", "Incumplimiento de contrato", "se incumple un contrato o compromiso"],
+  ["DANO_MAYOR", "Daño mayor a equipos", "el daño a equipos o instalaciones aumenta"],
+] as const;
+/** Aprobación de la urgencia por la alta gerencia. */
+export const APROBACION_URGENCIA = [
+  ["GERENCIA_GENERAL", "Sí, de la Gerencia General"],
+  ["GERENCIA_FINANCIERA", "Sí, de la Gerencia Financiera"],
+  ["EN_TRAMITE", "La estoy gestionando"],
+] as const;
+export const MENSAJE_APROBACION_URGENCIA =
+  "Una compra urgente debe contar con la aprobación de la Gerencia General o de la Gerencia Financiera. Adjunta el correo o documento de aprobación en la etapa 6.";
+
+/**
+ * Frases rápidas ("muletillas") para completar cada campo con un clic. Son frases genéricas que el solicitante
+ * elige y puede editar: el asistente no inventa datos de su necesidad.
+ */
+export const MULETILLAS = {
+  titulo: {
+    PRODUCTO: ["Laptops", "Computadoras de escritorio", "Tóner para impresoras", "Sillas de oficina", "Útiles de oficina", "Equipos de protección personal"],
+    SERVICIO: ["Mantenimiento de aires acondicionados", "Limpieza de oficinas", "Servicio de seguridad", "Capacitación del personal", "Transporte de personal", "Reparación de equipos"],
+    RENOVACION: ["Servicio de limpieza", "Servicio de seguridad", "Licencias de software", "Mantenimiento preventivo", "Arriendo de equipos"],
+    ESTUDIO_MERCADO: ["Precios de equipos de cómputo", "Proveedores de mantenimiento", "Alternativas de software", "Precios de mobiliario"],
+    COMPARAR_OFERTAS: ["Ofertas de mantenimiento", "Cotizaciones de equipos", "Propuestas de capacitación"],
+    PROYECTO: ["Remodelación de oficinas", "Implementación de un sistema", "Equipamiento de bodega", "Ampliación de instalaciones"],
+    OTRO: ["Compra de", "Contratación de"],
+  },
+  problema: [
+    "Los equipos actuales están dañados o son obsoletos",
+    "Se agotó el stock y se usa todos los días",
+    "Ingresó personal nuevo que no tiene lo necesario",
+    "Lo exige una norma, auditoría o autoridad",
+    "El contrato o servicio actual está por vencer",
+    "Se necesita para mejorar la productividad del área",
+    "Sin esto se retrasa la atención a los clientes",
+  ],
+  uso: ["Trabajo diario del área", "Atención a clientes", "Operación de planta o bodega", "Uso administrativo", "Un proyecto específico"],
+  usuarios: ["Personal administrativo", "Asesores comerciales", "Operarios de planta", "Personal de bodega", "Toda la oficina"],
+  caracteristicas: {
+    PRODUCTO: ["Nuevo, no reacondicionado", "Garantía mínima de 1 año", "Soporte técnico local", "Compatible con lo que ya usamos", "Incluye instalación y entrega"],
+    SERVICIO: ["Personal técnico certificado", "Incluye materiales e insumos", "Atención en menos de 24 horas", "Informe de cada visita", "Horario de lunes a viernes"],
+    RENOVACION: ["Mismas condiciones del contrato actual", "Mejorar los tiempos de respuesta", "Incluye materiales e insumos", "Informe mensual de actividades"],
+    PROYECTO: ["Incluye diseño y ejecución", "Cronograma por etapas", "Garantía de la obra o implementación", "Capacitación al personal al finalizar"],
+    ESTUDIO_MERCADO: ["Al menos 3 proveedores", "Precios con impuestos", "Plazos de entrega"],
+    COMPARAR_OFERTAS: [],
+    OTRO: ["Garantía mínima de 1 año", "Entrega en nuestras instalaciones"],
+  },
+  ubicacion: ["Oficina matriz", "Bodega central", "Planta", "Sucursal"],
+  cantidades: ["1", "2", "5", "10", "20", "50"],
+} as const;

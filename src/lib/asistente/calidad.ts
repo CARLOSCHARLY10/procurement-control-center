@@ -97,11 +97,11 @@ function elementos(campo: CampoTexto, necesidad: NecesidadTipo | ""): Elemento[]
     case "justificacion_urgencia":
       return [
         { patron: /(\d|\b(lunes|martes|miercoles|jueves|viernes|sabado|domingo|ayer|hoy|anoche|semana|dia|dias|hora|horas|fecha)\b)/, consejo: "Indica cuándo ocurrió (fecha, día u hora)." },
-        { patron: /\b(fall|dan|rompi|par[oó]|detuv|deten|notific|sancion|riesgo|accident|emergencia|fuga|incendi|inund|rob|clausur|colaps|averi|sin servicio|corte)/, consejo: "Describe el hecho concreto (qué falló o qué pasó)." },
+        { patron: /\b(fall|dan|rompi|par[oó]|detuv|deten|notific|sancion|riesgo|accident|emergencia|fuga|incendi|inund|rob|clausur|colaps|averi|sin servicio|corte|agot|desabastec|siniestr|imprevist)/, consejo: "Describe el hecho concreto (qué falló o qué pasó)." },
       ];
     case "impacto_no_compra":
       return [
-        { patron: /\b(paraliz|deten|perd|multa|sancion|riesgo|retras|afect|incumpl|no podr|cierre|clientes|usd|dolares|ventas|produccion|seguridad|salud)|\$|\d/, consejo: "Indica la consecuencia concreta (qué se detiene, a quién afecta o cuánto cuesta)." },
+        { patron: /\b(paraliz|deten|perd|multa|sancion|riesgo|retras|afect|incumpl|no podr|cierre|clientes|usd|dolares|ventas|produccion|seguridad|salud|dano)|\$|\d/, consejo: "Indica la consecuencia concreta (qué se detiene, a quién afecta o cuánto cuesta)." },
       ];
     case "alcance":
       return [
@@ -195,6 +195,10 @@ export function evaluarTexto(texto: string, campo: CampoTexto, necesidad: Necesi
 
   if (/\[[^\]\n]{2,}\]/.test(s))
     return { ...base, nivel: "plantilla", puntaje: 10, bloquea: true, mensaje: "Reemplaza los textos entre corchetes [ ] con tu información." };
+  const restos = restosDeGuia(s);
+  if (restos.length >= 2 || (restos.length >= 1 && /[[\]]/.test(s)))
+    return { ...base, nivel: "plantilla", puntaje: 10, bloquea: true,
+      mensaje: `Parece el texto de ejemplo de la guía sin completar (${restos.slice(0, 2).map((r) => `«${r}»`).join(", ")}). Escríbelo con tu información.` };
 
   const n = norm(s).replace(/[.!?¡¿,;:]+/g, " ").replace(/\s+/g, " ").trim();
   if (EVASIVAS.has(n))
@@ -247,8 +251,17 @@ export function evaluarTexto(texto: string, campo: CampoTexto, necesidad: Necesi
   };
 }
 
-/** Guías para escribir: frases con espacios [entre corchetes] que el solicitante reemplaza. */
+/**
+ * Guías para escribir: frases con espacios [entre corchetes]. Nunca se insertan tal cual en el campo: la pantalla
+ * pide cada espacio en una casilla corta y arma el texto (ver `partesPlantilla` y `componerPlantilla`).
+ */
 export function plantillaPara(campo: CampoTexto, necesidad: NecesidadTipo | ""): string | null {
+  // La urgencia se responde con opciones de un clic (ver el asistente), no con una guía de texto
+  if (campo === "justificacion_urgencia" || campo === "impacto_no_compra") return null;
+  return plantillaBase(campo, necesidad);
+}
+
+function plantillaBase(campo: CampoTexto, necesidad: NecesidadTipo | ""): string | null {
   switch (campo) {
     case "problema":
       return {
@@ -276,6 +289,62 @@ export function plantillaPara(campo: CampoTexto, necesidad: NecesidadTipo | ""):
     default:
       return null;
   }
+}
+
+export type ParteGuia = { texto: string } | { etiqueta: string; ejemplo: string | null };
+
+/** Divide una guía en texto fijo y espacios para completar. */
+export function partesPlantilla(plantilla: string): ParteGuia[] {
+  const partes: ParteGuia[] = [];
+  let ultimo = 0;
+  for (const m of plantilla.matchAll(/\[([^\]]+)\]/g)) {
+    if (m.index! > ultimo) partes.push({ texto: plantilla.slice(ultimo, m.index) });
+    const [etiqueta, ejemplo] = m[1].split(/,?\s*por ejemplo:\s*/);
+    partes.push({ etiqueta: etiqueta.trim(), ejemplo: ejemplo?.trim() ?? null });
+    ultimo = m.index! + m[0].length;
+  }
+  if (ultimo < plantilla.length) partes.push({ texto: plantilla.slice(ultimo) });
+  return partes;
+}
+
+/** Arma el texto con lo que escribió el solicitante en cada espacio (null si falta alguno). */
+export function componerPlantilla(partes: ParteGuia[], valores: string[]): string | null {
+  let i = 0;
+  let out = "";
+  for (const p of partes) {
+    if ("texto" in p) { out += p.texto; continue; }
+    const v = (valores[i++] ?? "").trim().replace(/[.\s]+$/, "");
+    if (!v) return null;
+    out += v;
+  }
+  return out.replace(/\.\./g, ".").trim();
+}
+
+const NECESIDADES_GUIA: (NecesidadTipo | "")[] = ["PRODUCTO", "SERVICIO", "RENOVACION", "ESTUDIO_MERCADO", "COMPARAR_OFERTAS", "PROYECTO", "OTRO"];
+const CAMPOS_GUIA: CampoTexto[] = ["problema", "caracteristicas", "criterios_aceptacion", "justificacion_urgencia", "impacto_no_compra", "alcance"];
+let frasesGuia: string[] | null = null;
+
+/** Frases de ejemplo de las guías (dos palabras o más), para reconocer una guía copiada sin completar. */
+function frasesDeGuia(): string[] {
+  if (frasesGuia) return frasesGuia;
+  const set = new Set<string>();
+  for (const c of CAMPOS_GUIA) for (const n of NECESIDADES_GUIA) {
+    const pl = plantillaBase(c, n);
+    if (!pl) continue;
+    for (const m of pl.matchAll(/\[([^\]]+)\]/g))
+      for (const trozo of m[1].split(/por ejemplo:|[,/]/)) {
+        const f = norm(trozo).replace(/[^a-z0-9ñ ]+/g, " ").replace(/\s+/g, " ").trim();
+        if (f.split(" ").length >= 2) set.add(f);
+      }
+  }
+  frasesGuia = [...set];
+  return frasesGuia;
+}
+
+/** Frases de la guía que quedaron en el texto sin reemplazar. */
+export function restosDeGuia(texto: string): string[] {
+  const n = ` ${norm(texto).replace(/[^a-z0-9ñ ]+/g, " ").replace(/\s+/g, " ").trim()} `;
+  return frasesDeGuia().filter((f) => n.includes(` ${f} `));
 }
 
 /** Textos libres del asistente que se revisan antes de enviar. */
