@@ -4,7 +4,7 @@ import { z } from "zod";
 import { exigirSesion } from "@/lib/auth";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { mensajeError } from "@/lib/formulario";
-import { cabeceraDesde, lineasDesde, resumenRespuestas, type EstadoAsistente } from "@/lib/asistente/motor";
+import { bloqueosDeTexto, cabeceraDesde, lineasDesde, resumenRespuestas, type EstadoAsistente } from "@/lib/asistente/motor";
 
 const txt = (max: number) => z.string().max(max).default("");
 const esquema = z.object({
@@ -75,6 +75,9 @@ export async function enviarAsistente(estado: EstadoAsistente): Promise<Resultad
   await exigirSesion();
   const r = await guardar({ ...estado, paso: 7 });
   if (r.error || !r.id) return r;
+  // Misma revisión que ve el solicitante: no se envían textos ilegibles, evasivos o con la guía sin completar
+  const bloqueos = bloqueosDeTexto(estado);
+  if (bloqueos.length) return { id: r.id, error: `Corrige antes de enviar: ${bloqueos.map((b) => `${b.nombre} (${b.mensaje})`).join(" ")}` };
   const supabase = await crearClienteServidor();
   const { data, error } = await supabase.rpc("solicitud_enviar", { p_id: r.id });
   revalidatePath("/solicitudes");

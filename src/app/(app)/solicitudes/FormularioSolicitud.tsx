@@ -1,6 +1,8 @@
 "use client";
 import { useActionState, useState, type ReactNode } from "react";
 import { guardarSolicitud } from "./acciones";
+import { GuiaTexto } from "./asistente/GuiaTexto";
+import { textosBloqueantes, textosFormulario } from "@/lib/asistente/calidad";
 import { Aviso, Boton, Campo, Entrada, Selector } from "@/components/ui";
 import { dinero } from "@/lib/solicitudes";
 import { diasCompra, fechaLegible, GUIA_PRIORIDAD, GUIA_TIPO_COMPRA, OPCIONES_COMPRA, sumarDiasHabiles, tipoEfectivo, TIPOS_COMPRA, type CategoriaFicha, type CriterioPrioridad, type Plazo } from "@/lib/plazos";
@@ -83,6 +85,7 @@ export function FormularioSolicitud({ inicial, centros, categorias, plazos, crit
   const esUrgente = d.prioridad === "URGENTE";
   const criteriosNivel = criterios.filter((x) => x.prioridad === d.prioridad);
   const fichaLista = [d.descripcion.trim().length >= 20, d.especificaciones.trim().length >= 20, d.criterios_aceptacion.trim().length >= 10, d.lugar_entrega.trim().length >= 3];
+  const bloqueos = textosBloqueantes(textosFormulario(d), "");
   const total = lineas.reduce((s, l) => s + (Number(l.cantidad) || 0) * (Number(l.precio_estimado) || 0), 0);
   const cambiar = (i: number, campo: keyof Linea, valor: string) => setLineas((ls) => ls.map((l, j) => (j === i ? { ...l, [campo]: valor } : l)));
 
@@ -98,6 +101,7 @@ export function FormularioSolicitud({ inicial, centros, categorias, plazos, crit
           <div className="md:col-span-2">
             <Campo etiqueta="Título" ayuda="Resumen corto de lo que necesita.">
               <Entrada required maxLength={150} placeholder="Ej.: Guantes de nitrilo para bodega" {...c("titulo")} />
+              <GuiaTexto valor={d.titulo} campo="titulo" aplicar={(v) => setD((x) => ({ ...x, titulo: v }))} />
             </Campo>
           </div>
           <Campo etiqueta="Centro de costo">
@@ -123,16 +127,19 @@ export function FormularioSolicitud({ inicial, centros, categorias, plazos, crit
           <div className="md:col-span-2">
             <Campo etiqueta="1. Necesidad *" ayuda="¿Qué necesita, para qué se usará y qué problema resuelve? ¿Es reposición, reemplazo o algo nuevo?">
               <textarea rows={3} required maxLength={4000} className={claseTexto} placeholder="Ej.: Guantes para el personal de bodega que manipula químicos de limpieza; los actuales se rompen con el uso." {...c("descripcion")} />
+              <GuiaTexto valor={d.descripcion} campo="problema" aplicar={(v) => setD((x) => ({ ...x, descripcion: v }))} />
             </Campo>
           </div>
           <div className="md:col-span-2">
             <Campo etiqueta="2. Especificaciones técnicas *" ayuda="Características medibles: material, medidas, capacidad, potencia, versión, compatibilidad, presentación. Para servicios: requisitos del proveedor.">
               <textarea rows={3} maxLength={4000} className={claseTexto} placeholder="Ej.: Nitrilo de 8 mil, sin polvo, tallas M y L, resistencia química norma EN 374, caja de 100 unidades." {...c("especificaciones")} />
+              <GuiaTexto valor={d.especificaciones} campo="caracteristicas" aplicar={(v) => setD((x) => ({ ...x, especificaciones: v }))} />
             </Campo>
           </div>
           <div className="md:col-span-2">
             <Campo etiqueta="3. Alcance (servicios, obras o proyectos)" ayuda="Actividades, entregables, horarios, duración y qué pone su área.">
               <textarea rows={2} maxLength={3000} className={claseTexto} {...c("alcance")} />
+              <GuiaTexto valor={d.alcance} campo="alcance" obligatorio={false} aplicar={(v) => setD((x) => ({ ...x, alcance: v }))} />
             </Campo>
           </div>
           <Campo etiqueta="4. Marca o modelo de referencia" ayuda="Solo como referencia, salvo que sea indispensable.">
@@ -147,6 +154,7 @@ export function FormularioSolicitud({ inicial, centros, categorias, plazos, crit
           <div className="md:col-span-2">
             <Campo etiqueta="5. Criterios de aceptación *" ayuda="¿Cómo sabrá que lo recibido es correcto? Pruebas, certificados, muestras o conformidad requerida.">
               <textarea rows={2} maxLength={2000} className={claseTexto} placeholder="Ej.: Certificado EN 374 del fabricante y muestra aprobada por Seguridad Industrial." {...c("criterios_aceptacion")} />
+              <GuiaTexto valor={d.criterios_aceptacion} campo="criterios_aceptacion" aplicar={(v) => setD((x) => ({ ...x, criterios_aceptacion: v }))} />
             </Campo>
           </div>
           <Campo etiqueta="6. Garantía requerida"><Entrada maxLength={300} placeholder="Ej.: 12 meses contra defectos" {...c("garantia_requerida")} /></Campo>
@@ -210,9 +218,11 @@ export function FormularioSolicitud({ inicial, centros, categorias, plazos, crit
             <>
               <Campo etiqueta="Justificación de la urgencia *" ayuda="Hechos concretos: qué pasó, desde cuándo, quién lo detectó. Reemplaza el correo de urgencia.">
                 <textarea rows={3} maxLength={2000} className={claseTexto} {...c("justificacion_urgencia")} />
+              <GuiaTexto valor={d.justificacion_urgencia} campo="justificacion_urgencia" aplicar={(v) => setD((x) => ({ ...x, justificacion_urgencia: v }))} />
               </Campo>
               <Campo etiqueta="¿Qué pasa si no llega a tiempo? *" ayuda="Impacto en la operación, las personas, clientes o en lo legal.">
                 <textarea rows={3} maxLength={1000} className={claseTexto} {...c("impacto_no_compra")} />
+              <GuiaTexto valor={d.impacto_no_compra} campo="impacto_no_compra" aplicar={(v) => setD((x) => ({ ...x, impacto_no_compra: v }))} />
               </Campo>
             </>
           )}
@@ -270,9 +280,10 @@ export function FormularioSolicitud({ inicial, centros, categorias, plazos, crit
       </Seccion>
 
       <div className="flex flex-wrap gap-3">
-        <Boton type="submit" name="enviar" value="1" disabled={pendiente}>{pendiente ? "Guardando…" : "Guardar y enviar a aprobación"}</Boton>
+        <Boton type="submit" name="enviar" value="1" disabled={pendiente || bloqueos.length > 0}>{pendiente ? "Guardando…" : "Guardar y enviar a aprobación"}</Boton>
         <Boton type="submit" name="enviar" value="0" variante="secundario" disabled={pendiente} formNoValidate>Guardar borrador</Boton>
       </div>
+      {bloqueos.length > 0 && <p className="text-xs text-red-800">Para enviar, corrige: {bloqueos.map((b) => b.nombre).join(", ")}. Puedes guardar el borrador mientras tanto.</p>}
       <p className="text-xs text-slate-500">* Obligatorio para enviar. Puede guardar el borrador incompleto y terminarlo después.</p>
     </form>
   );

@@ -6,7 +6,7 @@ import {
   OPCIONES_PLANIFICACION, OPCIONES_VALOR, ORIENTACION, type NecesidadTipo, type Pregunta,
 } from "@/lib/asistente/catalogo";
 import {
-  apoyoRecomendado, estadoInicial, evaluarLicitacion, generarDescripcion, generarEspecificaciones, montoTotal, necesidadSugerida, normalizar,
+  apoyoRecomendado, bloqueosDeTexto, estadoInicial, evaluarLicitacion, generarDescripcion, generarEspecificaciones, montoTotal, necesidadSugerida, normalizar,
   pendientesDeConfirmar, preguntasCondicionales, recomendarEstudio, revisar, temasDetectados, tipoRecomendado, type EstadoAsistente, type Hallazgo,
 } from "@/lib/asistente/motor";
 import { diasCompra, fechaLegible, sumarDiasHabiles, type CategoriaFicha, type CriterioPrioridad, type Plazo } from "@/lib/plazos";
@@ -14,6 +14,7 @@ import { dinero } from "@/lib/solicitudes";
 import { TEMAS } from "@/lib/asistente/catalogo";
 import { enviarAsistente, guardarAsistente } from "./acciones";
 import { AdjuntosAsistente } from "./AdjuntosAsistente";
+import { GuiaTexto } from "./GuiaTexto";
 
 type Centro = { id: string; nombre: string; area_id: string | null };
 
@@ -139,6 +140,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
   const recomendado = tipoRecomendado(e, categoria?.tipo_compra_defecto);
   const licitacion = evaluarLicitacion(e);
   const hallazgos = revisar(e, hoy);
+  const bloqueos = bloqueosDeTexto(e);
   const estudio = recomendarEstudio(e);
   const apoyoSug = apoyoRecomendado(e);
   const total = montoTotal(e);
@@ -276,10 +278,12 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                 <p className="text-xs text-slate-500"><Marca /> necesario para enviar (o márcalo como &quot;No lo sé&quot;) · <Marca recomendado /> ayuda a cotizar mejor · <Marca opcional /> si lo tienes</p>
                 <Campo etiqueta={TITULO_POR_NECESIDAD[e.necesidad_tipo][0]} porque="Es el nombre corto con el que Compras y los aprobadores identificarán tu solicitud.">
                   <input aria-label="Qué necesitas" className={clase} maxLength={150} value={e.titulo} placeholder={TITULO_POR_NECESIDAD[e.necesidad_tipo][1]} onChange={(x) => cambiar({ titulo: x.target.value })} />
+                  <GuiaTexto valor={e.titulo} campo="titulo" necesidad={e.necesidad_tipo} aplicar={(v) => cambiar({ titulo: v })} />
                 </Campo>
                 <Campo etiqueta="¿Qué problema o necesidad buscas resolver?" porque="Ayuda a Compras a proponer alternativas, incluso mejores que la que imaginas.">
                   <textarea aria-label="Problema o necesidad" rows={3} maxLength={2000} className={clase} value={e.problema} onChange={(x) => cambiar({ problema: x.target.value })}
                     placeholder="Ej.: los equipos actuales tienen más de 6 años y se bloquean al usar el sistema de pedidos." />
+                  <GuiaTexto valor={e.problema} campo="problema" necesidad={e.necesidad_tipo} aplicar={(v) => cambiar({ problema: v })} />
                 </Campo>
                 <details className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
                   <summary className="cursor-pointer font-medium text-blue-800">Ver un ejemplo de buena descripción</summary>
@@ -289,10 +293,12 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Campo etiqueta="¿Para qué se utilizará?" opcional>
                     <input aria-label="Para qué se utilizará" className={clase} maxLength={500} value={e.uso} onChange={(x) => cambiar({ uso: x.target.value })} placeholder="Ej.: trabajo diario en campo" />
+                    <GuiaTexto compacto valor={e.uso} campo="uso" obligatorio={false} aplicar={(v) => cambiar({ uso: v })} />
                   </Campo>
                   {!["ESTUDIO_MERCADO", "COMPARAR_OFERTAS"].includes(e.necesidad_tipo) && (
                     <Campo etiqueta="¿Quién lo utilizará?" opcional>
                       <input aria-label="Quién lo utilizará" className={clase} maxLength={300} value={e.usuarios} onChange={(x) => cambiar({ usuarios: x.target.value })} placeholder="Ej.: 10 asesores comerciales" />
+                      <GuiaTexto compacto valor={e.usuarios} campo="usuarios" obligatorio={false} aplicar={(v) => cambiar({ usuarios: v })} />
                     </Campo>
                   )}
                 </div>
@@ -321,7 +327,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                   {grupos.map((g) => (
                     <div key={g.grupo} className="space-y-4">
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{g.grupo}</p>
-                      {g.preguntas.map((q) => <PreguntaDinamica key={q.id} q={q} valor={e.r[q.id] ?? ""} cambiar={(v) => resp(q.id, v)}
+                      {g.preguntas.map((q) => <PreguntaDinamica key={q.id} q={q} necesidad={e.necesidad_tipo} valor={e.r[q.id] ?? ""} cambiar={(v) => resp(q.id, v)}
                         noSe={q.id === "alcance" ? { activo: e.pendientes.includes("ALCANCE"), cambiar: (v) => pend("ALCANCE", v) }
                           : q.id === "fecha_vencimiento" ? { activo: e.pendientes.includes("FECHA_VENCIMIENTO"), cambiar: (v) => pend("FECHA_VENCIMIENTO", v) } : undefined} />)}
                     </div>
@@ -334,11 +340,13 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                   <Campo etiqueta="¿Qué características son indispensables?" porque="Son las condiciones que toda oferta debe cumplir. Sin ellas, los proveedores cotizan cosas distintas."
                     ejemplo="Ej.: 16 GB de RAM, batería de 8 horas, garantía de 3 años en sitio." noSe={{ activo: e.pendientes.includes("ESPECIFICACIONES"), cambiar: (v) => pend("ESPECIFICACIONES", v) }}>
                     <textarea aria-label="Características indispensables" rows={3} maxLength={3000} className={clase} value={e.caracteristicas} onChange={(x) => cambiar({ caracteristicas: x.target.value })} />
+                    <GuiaTexto valor={e.caracteristicas} campo="caracteristicas" necesidad={e.necesidad_tipo} aplicar={(v) => cambiar({ caracteristicas: v })} />
                   </Campo>
                 )}
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Campo etiqueta="¿En qué ubicación se requiere?" opcional={e.necesidad_tipo === "ESTUDIO_MERCADO"} noSe={{ activo: e.pendientes.includes("LUGAR_ENTREGA"), cambiar: (v) => pend("LUGAR_ENTREGA", v) }}>
                     <input aria-label="Ubicación" className={clase} maxLength={300} value={e.ubicacion} onChange={(x) => cambiar({ ubicacion: x.target.value })} placeholder="Ej.: Oficina matriz, Guayaquil" />
+                    <GuiaTexto compacto valor={e.ubicacion} campo="ubicacion" aplicar={(v) => cambiar({ ubicacion: v })} />
                   </Campo>
                   <Campo etiqueta="¿Conoces algún proveedor o lo has usado antes?" opcional porque="Solo como referencia: Compras podrá invitar a otros proveedores.">
                     <input aria-label="Proveedor conocido" className={clase} maxLength={300} value={e.proveedor_conocido} onChange={(x) => cambiar({ proveedor_conocido: x.target.value })} />
@@ -346,7 +354,8 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                 </div>
                 <Campo etiqueta="¿Cómo sabrás que lo recibido es correcto?" porque="Son los criterios de aceptación: lo que se revisará al recibir." ejemplo="Ej.: equipos nuevos, en caja sellada, con la configuración solicitada y factura."
                   noSe={{ activo: e.pendientes.includes("CRITERIOS_ACEPTACION"), cambiar: (v) => pend("CRITERIOS_ACEPTACION", v) }}>
-                  <input aria-label="Criterios de aceptación" className={clase} maxLength={2000} value={e.criterios_aceptacion} onChange={(x) => cambiar({ criterios_aceptacion: x.target.value })} />
+                  <textarea aria-label="Criterios de aceptación" rows={2} className={clase} maxLength={2000} value={e.criterios_aceptacion} onChange={(x) => cambiar({ criterios_aceptacion: x.target.value })} />
+                  <GuiaTexto valor={e.criterios_aceptacion} campo="criterios_aceptacion" necesidad={e.necesidad_tipo} aplicar={(v) => cambiar({ criterios_aceptacion: v })} />
                 </Campo>
                 {e.r.modelo_referencia && (
                   <label className="flex items-center gap-2 text-sm text-slate-700">
@@ -396,9 +405,11 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                     </Campo>
                     <Campo etiqueta="¿Qué pasó? (hechos concretos)" ejemplo="Ej.: el sello de la bomba gotea desde el lunes; mantenimiento estima falla total en 10 días.">
                       <textarea aria-label="Justificación de la urgencia" rows={2} maxLength={2000} className={clase} value={e.justificacion_urgencia} onChange={(x) => cambiar({ justificacion_urgencia: x.target.value })} />
+                      <GuiaTexto valor={e.justificacion_urgencia} campo="justificacion_urgencia" aplicar={(v) => cambiar({ justificacion_urgencia: v })} />
                     </Campo>
                     <Campo etiqueta="¿Qué pasa si no llega a tiempo?">
                       <input aria-label="Impacto de no comprar" className={clase} maxLength={1000} value={e.impacto_no_compra} onChange={(x) => cambiar({ impacto_no_compra: x.target.value })} />
+                      <GuiaTexto valor={e.impacto_no_compra} campo="impacto_no_compra" aplicar={(v) => cambiar({ impacto_no_compra: v })} />
                     </Campo>
                     <Aviso tono="alerta">Una compra urgente necesita un documento de respaldo. Podrás adjuntarlo en la etapa 6.</Aviso>
                   </div>
@@ -455,6 +466,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                     <p className="text-sm">Valor total estimado: <strong>{dinero(total)}</strong></p>
                     <Campo etiqueta="Referencia o documento que respalda el monto" opcional ejemplo="Ej.: cotización de Proveedor X del 10/12 (puedes adjuntarla en la etapa 6)">
                       <input aria-label="Referencia del monto" className={clase} maxLength={500} value={e.referencia_monto} onChange={(x) => cambiar({ referencia_monto: x.target.value })} />
+                    <GuiaTexto compacto valor={e.referencia_monto} campo="referencia_monto" obligatorio={false} aplicar={(v) => cambiar({ referencia_monto: v })} />
                     </Campo>
                   </div>
                 )}
@@ -536,7 +548,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
             {e.paso < 7 ? (
               <button type="button" onClick={() => ir(e.paso + 1)} disabled={!e.necesidad_tipo || (e.paso === 2 && e.titulo.trim().length < 3)} className="shrink-0 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-800 disabled:opacity-40">Siguiente →</button>
             ) : (
-              <button type="button" onClick={enviar} disabled={enviando} className="shrink-0 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-emerald-800 disabled:opacity-50">{enviando ? "Enviando…" : <>Confirmar y enviar<span className="hidden sm:inline"> a aprobación</span></>}</button>
+              <button type="button" onClick={enviar} disabled={enviando || bloqueos.length > 0} title={bloqueos.length ? "Corrige los textos que no se entienden antes de enviar" : undefined} className="shrink-0 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-emerald-800 disabled:opacity-50">{enviando ? "Enviando…" : <>Confirmar y enviar<span className="hidden sm:inline"> a aprobación</span></>}</button>
             )}
           </div>
         </div>
@@ -585,13 +597,16 @@ function ItemHallazgo({ h }: { h: Hallazgo }) {
 /** Preguntas condicionales que el asistente exige (las demás son recomendadas). */
 const OBLIGATORIAS = new Set(["alcance", "proveedor_actual", "fecha_vencimiento"]);
 
-function PreguntaDinamica({ q, valor, cambiar, noSe }: { q: Pregunta; valor: string; cambiar: (v: string) => void; noSe?: { activo: boolean; cambiar: (v: boolean) => void } }) {
+function PreguntaDinamica({ q, valor, cambiar, noSe, necesidad }: { q: Pregunta; valor: string; cambiar: (v: string) => void; noSe?: { activo: boolean; cambiar: (v: boolean) => void }; necesidad: NecesidadTipo | "" }) {
   return (
     <Campo etiqueta={q.texto} opcional={q.opcional} recomendado={!q.opcional && !OBLIGATORIAS.has(q.id)} porque={q.ayuda} ejemplo={q.tipo !== "opciones" ? q.ejemplo : undefined} noSe={noSe}>
       {q.tipo === "opciones" ? <Chips nombre={q.texto} opciones={q.opciones!.map((o) => [o, o] as const)} valor={valor} cambiar={cambiar} />
         : q.tipo === "parrafo" ? <textarea aria-label={q.texto} rows={3} maxLength={3000} className={clase} value={valor} onChange={(x) => cambiar(x.target.value)} />
         : <input aria-label={q.texto} type={q.tipo === "fecha" ? "date" : q.tipo === "numero" ? "number" : "text"} min={q.tipo === "numero" ? 0 : undefined} maxLength={300}
             className={`${clase} ${q.tipo !== "texto" ? "max-w-xs" : ""}`} value={valor} onChange={(x) => cambiar(x.target.value)} />}
+      {(q.tipo === "texto" || q.tipo === "parrafo") && (
+        <GuiaTexto valor={valor} campo={q.id === "alcance" ? "alcance" : q.tipo} necesidad={necesidad} obligatorio={!q.opcional} compacto={q.tipo === "texto"} aplicar={cambiar} />
+      )}
     </Campo>
   );
 }
@@ -649,8 +664,20 @@ function Resumen({ e, cambiar, ir, centros, categorias, criterios, usuario, adju
       </Bloque>
       <Bloque titulo="Descripción estructurada del requerimiento" descripcion="La armamos solo con tus respuestas. Puedes ajustarla con tus palabras.">
         <textarea aria-label="Descripción estructurada" rows={8} maxLength={4000} className={clase} value={e.descripcion_editada ?? descripcionGenerada} onChange={(x) => cambiar({ descripcion_editada: x.target.value })} />
+        {e.descripcion_editada !== null && <GuiaTexto valor={e.descripcion_editada} campo="descripcion" necesidad={e.necesidad_tipo} compacto aplicar={(v) => cambiar({ descripcion_editada: v })} />}
         {e.descripcion_editada !== null && <button type="button" className="text-xs text-blue-700 underline" onClick={() => cambiar({ descripcion_editada: null })}>Volver a la descripción generada</button>}
       </Bloque>
+      {bloqueosDeTexto(e).length > 0 && (
+        <Aviso tono="error">
+          <p className="font-medium">Antes de enviar, corrige estos textos: Compras no podría entenderlos.</p>
+          <ul className="mt-1 space-y-1">
+            {bloqueosDeTexto(e).map((b) => (
+              <li key={b.clave}><button type="button" className="text-left underline" onClick={() => ir(b.paso)}>{b.nombre}</button>: {b.mensaje}</li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs">Si no conoces un dato, márcalo como «No lo sé todavía» y quedará como pendiente de confirmar.</p>
+        </Aviso>
+      )}
       {(faltan.length > 0 || contradicciones.length > 0 || pendientes.length > 0) && (
         <Bloque titulo="Información pendiente o por confirmar">
           {contradicciones.length > 0 && <ul className="space-y-1">{contradicciones.map((h, i) => <ItemHallazgo key={i} h={h} />)}</ul>}

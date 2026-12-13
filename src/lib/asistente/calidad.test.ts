@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+import { diagnosticoLegibilidad, evaluarTexto, ordenarRedaccion, plantillaPara } from "./calidad";
+import { bloqueosDeTexto, estadoInicial, revisar, type EstadoAsistente } from "./motor";
+
+const e = (c: Partial<EstadoAsistente>): EstadoAsistente => ({ ...estadoInicial(), ...c });
+
+describe("texto ilegible o sin información", () => {
+  it.each([
+    "asdfasdf", "jjjjjjj", "qwerty", "sdkjfhskdjfh", "xcvxcv bnmbnm", "aaaaaa", "123456", "?????", "ksdj lkjh qwpz", "hola hola hola hola",
+  ])("bloquea «%s»", (txt) => {
+    const c = evaluarTexto(txt, "problema", "PRODUCTO");
+    expect(c.bloquea).toBe(true);
+    expect(["ilegible", "evasivo"]).toContain(c.nivel);
+  });
+  it.each(["nada", "x", "N/A", "lo de siempre", "Varios", "ok", "no sé", "Compra", "ver adjunto"])("considera evasivo «%s»", (txt) => {
+    expect(evaluarTexto(txt, "caracteristicas", "PRODUCTO").nivel).toBe("evasivo");
+  });
+  it("bloquea la guía sin completar", () => {
+    const c = evaluarTexto(plantillaPara("problema", "PRODUCTO")!, "problema", "PRODUCTO");
+    expect(c.nivel).toBe("plantilla");
+    expect(c.bloquea).toBe(true);
+  });
+});
+
+describe("no confunde texto real con texto al azar", () => {
+  it.each([
+    "Laptops para asesores comerciales",
+    "Los equipos actuales tienen más de 6 años y se bloquean al usar el sistema de pedidos.",
+    "16 GB de RAM, SSD 512 GB, pantalla 14\", Windows 11 Pro, garantía de 3 años en sitio",
+    "Mantenimiento preventivo de 12 aires acondicionados split en la oficina matriz",
+    "Instrumentos de construcción y transporte",
+    "UPS de 3 kVA para el rack RJ45 del piso 2",
+    "Sí",
+    "10 asesores",
+    "Guayaquil",
+    "Cable HDMI 2.1 de 3 m",
+  ])("acepta «%s»", (txt) => {
+    expect(diagnosticoLegibilidad(txt)).toBeNull();
+  });
+});
+
+describe("elementos clave y nivel de calidad", () => {
+  it("problema sin situación actual ni finalidad es muy general", () => {
+    const c = evaluarTexto("Necesitamos computadoras", "problema", "PRODUCTO");
+    expect(c.nivel).toBe("general");
+    expect(c.bloquea).toBe(false);
+    expect(c.consejos.join(" ")).toMatch(/qué pasa hoy/);
+  });
+  it("problema completo es claro", () => {
+    const c = evaluarTexto("Actualmente los equipos del área comercial tienen 7 años y se bloquean al usar el sistema; los necesitamos para atender a los clientes sin retrasos.", "problema", "PRODUCTO");
+    expect(c.nivel).toBe("clara");
+    expect(c.consejos).toEqual([]);
+  });
+  it("características de producto piden medidas y garantía", () => {
+    const c = evaluarTexto("Que sean rápidas y buenas para trabajar", "caracteristicas", "PRODUCTO");
+    expect(c.consejos.some((x) => /medidas/.test(x))).toBe(true);
+    expect(c.consejos.some((x) => /garantía/.test(x))).toBe(true);
+  });
+  it("características de servicio piden frecuencia y entregables, no medidas", () => {
+    const c = evaluarTexto("Limpieza de oficinas", "caracteristicas", "SERVICIO");
+    expect(c.consejos.some((x) => /frecuencia/.test(x))).toBe(true);
+    expect(c.consejos.some((x) => /medidas/.test(x))).toBe(false);
+  });
+  it("urgencia exige fecha y hecho concreto", () => {
+    expect(evaluarTexto("Es muy importante para el área", "justificacion_urgencia").consejos.length).toBe(2);
+    expect(evaluarTexto("El lunes 7 falló la bomba principal de agua y la planta está detenida desde entonces.", "justificacion_urgencia").nivel).toBe("clara");
+  });
+  it("título genérico pide decir qué es", () => {
+    const c = evaluarTexto("Compra urgente de materiales", "titulo");
+    expect(c.consejos[0]).toMatch(/qué producto o servicio/);
+  });
+  it("señala términos vagos", () => {
+    expect(evaluarTexto("Necesitamos cosas varias para la oficina porque se acabaron", "problema").consejos.join(" ")).toMatch(/«cosas»/);
+  });
+});
+
+describe("redacción sugerida", () => {
+  it("ordena sin inventar contenido", () => {
+    expect(ordenarRedaccion("NECESITAMOS LAPTOPS PARA LOS ASESORES XQ LAS ACTUALES SE DAÑARON!!!", "problema"))
+      .toBe("Necesitamos laptops para los asesores porque las actuales se dañaron!");
+    expect(ordenarRedaccion("  los equipos   fallan , q hacemos", "problema")).toBe("Los equipos fallan, que hacemos.");
+    expect(ordenarRedaccion("laptops para asesores.", "titulo")).toBe("Laptops para asesores");
+  });
+  it("no propone sugerencia si el texto ya está ordenado", () => {
+    expect(evaluarTexto("Laptops para asesores comerciales", "titulo").sugerencia).toBeNull();
+  });
+});
+
+describe("integración con la revisión del asistente", () => {
+  it("un problema escrito al azar aparece como dato por completar y bloquea el envío", () => {
+    const s = e({ necesidad_tipo: "PRODUCTO", titulo: "Laptops para asesores", problema: "asdkjh qwe asdasd" });
+    expect(bloqueosDeTexto(s).map((b) => b.clave)).toContain("problema");
+    expect(revisar(s, "2026-12-14").some((h) => h.tipo === "falta" && /Problema o necesidad/.test(h.texto))).toBe(true);
+  });
+  it("marcar «No lo sé» en características quita el bloqueo de ese campo", () => {
+    const s = e({ necesidad_tipo: "PRODUCTO", titulo: "Laptops", caracteristicas: "nada", pendientes: ["ESPECIFICACIONES"] });
+    expect(bloqueosDeTexto(s).map((b) => b.clave)).not.toContain("caracteristicas");
+  });
+  it("las preguntas condicionales de texto también se revisan", () => {
+    const s = e({ necesidad_tipo: "SERVICIO", titulo: "Mantenimiento de aires", r: { alcance: "xxx" } });
+    expect(bloqueosDeTexto(s).map((b) => b.clave)).toContain("r.alcance");
+  });
+  it("los campos opcionales vacíos no bloquean", () => {
+    const s = e({ necesidad_tipo: "PRODUCTO", titulo: "Laptops para asesores" });
+    expect(bloqueosDeTexto(s)).toEqual([]);
+  });
+});

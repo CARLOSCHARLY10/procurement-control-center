@@ -137,7 +137,7 @@ Los correos locales se ven en http://127.0.0.1:54324 (Mailpit).
 ## Pruebas
 
 ```bash
-npm test               # 18 pruebas del motor del asistente
+npm test               # 61 pruebas del motor del asistente y de la calidad de los textos
 npx supabase test db   # 303 pruebas de seguridad de la base de datos (RLS, roles, auditoría, solicitudes, aprobaciones, compras, adjuntos, recepción, comparador, ahorros, ficha técnica y prioridades)
 npm run lint
 npm run build
