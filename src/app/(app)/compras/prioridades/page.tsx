@@ -9,7 +9,7 @@ import { NuevoCriterio, Plazos } from "./Formularios";
 
 export const metadata: Metadata = { title: "Tipos y tiempos de compra" };
 
-const ORDEN_PLAZO = ["RECURRENTE", "NO_RECURRENTE", "URGENTE"];
+const ORDEN_PLAZO = ["RECURRENTE", "NO_RECURRENTE", "PROYECTO_INVERSION", "URGENTE"];
 const GUIA_PLAZO: Record<string, string> = { ...GUIA_TIPO_COMPRA, URGENTE: "Solo con un criterio de urgencia, justificación y documento de respaldo. No espera el plazo propio de la categoría." };
 
 export default async function PaginaPrioridades() {
@@ -31,7 +31,7 @@ export default async function PaginaPrioridades() {
       <div className="space-y-6">
         <div>
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Tipos de compra</h2>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             {lista.map((p) => (
               <Tarjeta key={p.prioridad}>
                 <div className="flex items-baseline justify-between gap-2">

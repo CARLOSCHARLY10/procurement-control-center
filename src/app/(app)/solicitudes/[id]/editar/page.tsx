@@ -7,21 +7,42 @@ import { Encabezado } from "@/components/Encabezado";
 import { hoyEcuador } from "@/lib/solicitudes";
 import { FormularioSolicitud, type DatosSolicitud } from "../../FormularioSolicitud";
 import { CAMPOS_FICHA, catalogosSolicitud } from "@/lib/ficha";
+import Link from "next/link";
+import { Asistente } from "../../asistente/Asistente";
+import { usuarioAsistente } from "../../asistente/datos";
+import { estadoInicial, type EstadoAsistente } from "@/lib/asistente/motor";
 
 export const metadata: Metadata = { title: "Editar solicitud" };
 
-export default async function EditarSolicitud({ params }: PageProps<"/solicitudes/[id]/editar">) {
+export default async function EditarSolicitud({ params, searchParams }: PageProps<"/solicitudes/[id]/editar">) {
   const sesion = await exigirSesion();
   const { id } = await params;
+  const { modo } = await searchParams;
   if (!z.uuid().safeParse(id).success) notFound();
   const supabase = await crearClienteServidor();
   const [{ data: s }, { data: lineas }, cat] = await Promise.all([
-    supabase.from("solicitudes").select(`id, codigo, solicitante_id, estado, titulo, descripcion, centro_costo_id, categoria_id, fecha_requerida, prioridad, ${CAMPOS_FICHA}`).eq("id", id).maybeSingle(),
+    supabase.from("solicitudes").select(`id, codigo, solicitante_id, estado, titulo, descripcion, centro_costo_id, categoria_id, fecha_requerida, prioridad, origen, asistente_paso, respuestas_asistente, ${CAMPOS_FICHA}`).eq("id", id).maybeSingle(),
     supabase.from("solicitud_lineas").select("descripcion, cantidad, unidad, precio_estimado").eq("solicitud_id", id).order("orden"),
     catalogosSolicitud(supabase),
   ]);
   if (!s) notFound();
   if (s.estado !== "BORRADOR" || s.solicitante_id !== sesion.usuarioId) redirect(`/solicitudes/${id}`);
+
+  if (s.origen === "ASISTENTE" && modo !== "formulario") {
+    const guardado = (s.respuestas_asistente as { estado?: Partial<EstadoAsistente> } | null)?.estado ?? {};
+    const [usuario, { count }] = await Promise.all([
+      usuarioAsistente(supabase, sesion),
+      supabase.from("adjuntos").select("id", { count: "exact", head: true }).eq("entidad", "SOLICITUD").eq("registro_id", id).eq("activo", true),
+    ]);
+    return (
+      <>
+        <Encabezado titulo={`Continuar ${s.codigo ?? "borrador"}: ${s.titulo}`} descripcion="Retomas donde lo dejaste. El borrador se guarda en cada etapa."
+          acciones={<Link href={`/solicitudes/${id}/editar?modo=formulario`} className="text-sm text-blue-700 hover:underline">Usar el formulario completo</Link>} />
+        <Asistente {...cat} hoy={hoyEcuador()} usuario={usuario} adjuntosIniciales={count ?? 0}
+          inicial={{ ...estadoInicial(), ...guardado, id, paso: s.asistente_paso ?? guardado.paso ?? 1 }} />
+      </>
+    );
+  }
 
   return (
     <>

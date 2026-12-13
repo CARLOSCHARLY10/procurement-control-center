@@ -1,0 +1,222 @@
+/*
+ * Catálogo del asistente del solicitante: opciones, preguntas condicionales,
+ * temas detectados por palabras clave y ejemplos. Todo es determinístico: no
+ * hay IA, no se inventan especificaciones, proveedores, precios ni aprobaciones.
+ */
+
+export type NecesidadTipo = "PRODUCTO" | "SERVICIO" | "RENOVACION" | "ESTUDIO_MERCADO" | "COMPARAR_OFERTAS" | "PROYECTO" | "OTRO";
+
+export const NECESIDADES: { id: NecesidadTipo; titulo: string; detalle: string; icono: string }[] = [
+  { id: "PRODUCTO", titulo: "Comprar un producto o equipo", detalle: "Bienes, equipos, materiales, repuestos, mobiliario.", icono: "📦" },
+  { id: "SERVICIO", titulo: "Contratar un servicio", detalle: "Mantenimiento, limpieza, consultoría, capacitación, transporte.", icono: "🛠️" },
+  { id: "RENOVACION", titulo: "Renovar un contrato o servicio existente", detalle: "Un servicio que ya tienen y está por vencer.", icono: "🔁" },
+  { id: "ESTUDIO_MERCADO", titulo: "Solicitar una cotización o conocer precios de mercado", detalle: "Saber cuánto cuesta algo, sin comprar todavía.", icono: "🔎" },
+  { id: "COMPARAR_OFERTAS", titulo: "Comparar ofertas de proveedores", detalle: "Ya tienes propuestas y necesitas compararlas.", icono: "⚖️" },
+  { id: "PROYECTO", titulo: "Gestionar una compra asociada a un proyecto", detalle: "Iniciativa con objetivo, etapas o inversión.", icono: "🏗️" },
+  { id: "OTRO", titulo: "Otro requerimiento", detalle: "Cuéntanos con tus palabras qué necesitas.", icono: "💬" },
+];
+export const NOMBRE_NECESIDAD = Object.fromEntries(NECESIDADES.map((n) => [n.id, n.titulo])) as Record<NecesidadTipo, string>;
+
+/** Preguntas de orientación para quien no sabe qué elegir. */
+export const ORIENTACION = [
+  { id: "naturaleza", texto: "¿Lo que necesitas es algo físico o un trabajo que alguien hace?", opciones: [
+    ["FISICO", "Algo físico (un producto, equipo o material)"], ["TRABAJO", "Un trabajo o servicio"], ["AMBOS", "Las dos cosas"], ["INFO", "Solo quiero saber precios u opciones"]] },
+  { id: "existente", texto: "¿Ya lo tienen hoy con un proveedor y el contrato está por vencer?", opciones: [["SI", "Sí"], ["NO", "No"], ["NO_SE", "No lo sé"]] },
+  { id: "grande", texto: "¿Es parte de una iniciativa grande (con objetivo propio, varias etapas o una inversión)?", opciones: [["SI", "Sí"], ["NO", "No"], ["NO_SE", "No lo sé"]] },
+] as const;
+
+export type Pregunta = {
+  id: string;
+  texto: string;
+  ayuda?: string;
+  tipo: "texto" | "parrafo" | "opciones" | "fecha" | "numero";
+  opciones?: string[];
+  ejemplo?: string;
+  /** Campo de la ficha donde se guarda la respuesta, si corresponde. */
+  campo?: "especificaciones" | "alcance" | "lugar_entrega" | "marca_referencia";
+  opcional?: boolean;
+};
+
+/** Preguntas propias de cada tipo de necesidad (además de las comunes). */
+export const PREGUNTAS_POR_NECESIDAD: Record<NecesidadTipo, Pregunta[]> = {
+  PRODUCTO: [],
+  SERVICIO: [
+    { id: "alcance", texto: "¿Qué actividades debe realizar el proveedor?", tipo: "parrafo", campo: "alcance", ayuda: "El alcance: qué hace, con qué frecuencia, en qué horario y qué pone tu área.", ejemplo: "Ej.: limpieza diaria de oficinas (3 pisos), lunes a viernes de 7:00 a 15:00, incluye insumos." },
+    { id: "duracion", texto: "¿Por cuánto tiempo se necesita el servicio?", tipo: "opciones", opciones: ["Una sola vez", "1 a 3 meses", "6 meses", "12 meses", "Más de 12 meses", "No lo sé"] },
+    { id: "entregables", texto: "¿Qué esperas recibir al final (entregables)?", tipo: "texto", opcional: true, ejemplo: "Ej.: informe mensual de actividades, certificado de mantenimiento" },
+  ],
+  RENOVACION: [
+    { id: "proveedor_actual", texto: "¿Quién es el proveedor actual?", tipo: "texto", ejemplo: "Ej.: Servicios Integrales S.A." },
+    { id: "contrato_relacionado", texto: "¿Número o referencia del contrato actual?", tipo: "texto", opcional: true, ayuda: "Si tienes el contrato, adjúntalo en la etapa de archivos." },
+    { id: "fecha_vencimiento", texto: "¿Cuándo vence el contrato actual?", tipo: "fecha" },
+    { id: "vigencia", texto: "¿Por cuánto tiempo quieres renovarlo?", tipo: "opciones", opciones: ["6 meses", "12 meses", "24 meses", "Otro plazo", "No lo sé"] },
+    { id: "cambios", texto: "¿La renovación mantiene las mismas condiciones?", tipo: "opciones", opciones: ["Mismas condiciones", "Ampliar el alcance", "Reducir el alcance", "Cambiar condiciones", "No lo sé"] },
+    { id: "satisfaccion", texto: "¿Cómo ha sido el servicio del proveedor actual?", tipo: "opciones", opciones: ["Satisfactorio", "Con observaciones", "Insatisfactorio"] },
+  ],
+  ESTUDIO_MERCADO: [
+    { id: "que_conocer", texto: "¿Qué necesitas conocer?", tipo: "opciones", opciones: ["Precios de referencia", "Proveedores disponibles", "Alternativas técnicas", "Todo lo anterior"] },
+    { id: "objetivo_estudio", texto: "¿Para qué usarás el resultado?", tipo: "opciones", opciones: ["Preparar el presupuesto", "Evaluar un proyecto", "Comparar con el proveedor actual", "Decidir si conviene comprar", "Otro"] },
+    { id: "intencion", texto: "¿Tienes intención de comprar de inmediato?", tipo: "opciones", opciones: ["Sí, si los precios son razonables", "No, solo es referencia", "Todavía no lo sé"] },
+  ],
+  COMPARAR_OFERTAS: [
+    { id: "ofertas_recibidas", texto: "¿Cuántas ofertas tienes?", tipo: "opciones", opciones: ["1", "2", "3 o más"] },
+    { id: "criterios_comparacion", texto: "¿Qué es lo más importante para elegir?", tipo: "opciones", opciones: ["Precio", "Calidad técnica", "Plazo de entrega", "Garantía y soporte", "Todo por igual"] },
+  ],
+  PROYECTO: [
+    { id: "objetivo", texto: "¿Cuál es el objetivo del proyecto?", tipo: "parrafo", ejemplo: "Ej.: automatizar el despacho de la bodega para reducir errores de picking." },
+    { id: "alcance", texto: "¿Qué incluye el proyecto?", tipo: "parrafo", campo: "alcance", ayuda: "Etapas, entregables y lo que no incluye." },
+    { id: "responsables", texto: "¿Quién es el responsable del proyecto?", tipo: "texto", ejemplo: "Ej.: Ing. María Pérez, Jefa de Operaciones" },
+    { id: "beneficios", texto: "¿Qué beneficios esperan?", tipo: "texto", opcional: true, ejemplo: "Ej.: reducir 30 % el tiempo de despacho" },
+    { id: "documentacion", texto: "¿Qué documentación tienes disponible?", tipo: "opciones", opciones: ["Perfil o ficha del proyecto", "Términos de referencia", "Planos o diseños", "Presupuesto referencial", "Ninguna todavía"] },
+  ],
+  OTRO: [],
+};
+
+export type Tema = {
+  id: string;
+  nombre: string;
+  patron: RegExp;
+  preguntas: Pregunta[];
+  /** Palabras para sugerir la categoría (deben existir en el catálogo de categorías). */
+  categoria: string[];
+  adjuntos: string;
+  recurrente?: boolean;
+  proyecto?: boolean;
+};
+
+/** Temas reconocidos en lo que escribe el solicitante (preguntas de precisión). */
+export const TEMAS: Tema[] = [
+  {
+    id: "computadoras", nombre: "Equipos de cómputo",
+    patron: /(computador|computadora|laptop|port[aá]til|notebook|\bpc\b|desktop|estaci[oó]n(es)? de trabajo|equipos? de c[oó]mputo)/i,
+    preguntas: [
+      { id: "tipo_equipo", texto: "Para que Compras pueda identificar las alternativas adecuadas, ¿qué tipo de computadoras necesitas?", tipo: "opciones",
+        opciones: ["Computadoras de escritorio", "Laptops", "Estaciones de trabajo", "Equipos especializados", "No estoy seguro"] },
+      { id: "tipo_usuarios", texto: "¿Para qué tipo de usuarios?", tipo: "opciones",
+        opciones: ["Administrativos (correo, ofimática)", "Diseño, ingeniería o datos", "Personal en campo", "Otro"] },
+      { id: "especificacion_equipo", texto: "¿Existe alguna especificación técnica?", tipo: "texto", campo: "especificaciones", opcional: true,
+        ejemplo: "Ej.: 16 GB RAM, SSD 512 GB, pantalla 14\", Windows 11 Pro" },
+      { id: "modelo_referencia", texto: "¿Tienes un modelo de referencia?", tipo: "texto", campo: "marca_referencia", opcional: true },
+    ],
+    categoria: ["tecnolog", "inform", "comput", "sistemas", "ti"],
+    adjuntos: "¿Quieres adjuntar una imagen o la ficha técnica del modelo de referencia?",
+  },
+  {
+    id: "mantenimiento", nombre: "Mantenimiento",
+    patron: /(mantenimiento|reparaci[oó]n|reparar|arreglo)/i,
+    preguntas: [
+      { id: "objeto_mantenimiento", texto: "¿Mantenimiento de qué equipos o instalaciones?", tipo: "texto", ejemplo: "Ej.: 4 equipos de aire acondicionado split de 24.000 BTU" },
+      { id: "tipo_mantenimiento", texto: "¿Es preventivo, correctivo o integral?", tipo: "opciones", opciones: ["Preventivo", "Correctivo", "Integral (preventivo y correctivo)", "No estoy seguro"] },
+      { id: "frecuencia", texto: "¿Se requiere una intervención puntual o un contrato periódico?", tipo: "opciones", opciones: ["Intervención puntual", "Contrato periódico"] },
+      { id: "proveedor_existente", texto: "¿Existe un contrato o proveedor actual?", tipo: "opciones", opciones: ["Sí", "No", "No lo sé"] },
+    ],
+    categoria: ["manten", "servicio"],
+    adjuntos: "Adjunta fotografías del equipo o la instalación, y el informe técnico si lo tienes.",
+  },
+  {
+    id: "impresion", nombre: "Impresión y consumibles", patron: /(impresora|t[oó]ner|tinta|cartucho)/i, recurrente: true,
+    preguntas: [{ id: "modelo_impresora", texto: "¿Qué marca y modelo de impresora tienen?", tipo: "texto", campo: "especificaciones", ejemplo: "Ej.: HP LaserJet Pro M404dn" }],
+    categoria: ["tecnolog", "suministro", "oficina"], adjuntos: "Una foto de la etiqueta del equipo ayuda a identificar el modelo.",
+  },
+  {
+    id: "mobiliario", nombre: "Mobiliario", patron: /(silla|escritorio|mueble|mobiliario|archivador|estanter)/i,
+    preguntas: [
+      { id: "medidas", texto: "¿Tienes medidas o un espacio definido?", tipo: "texto", campo: "especificaciones", opcional: true, ejemplo: "Ej.: escritorio de 1,20 x 0,60 m, color gris" },
+      { id: "ergonomia", texto: "¿Debe cumplir algún requisito ergonómico o de diseño corporativo?", tipo: "opciones", opciones: ["Sí", "No", "No lo sé"] },
+    ],
+    categoria: ["mobiliario", "mueble", "oficina"], adjuntos: "Adjunta una foto del espacio o una imagen de referencia.",
+  },
+  {
+    id: "software", nombre: "Software y licencias", patron: /(software|licencia|suscripci[oó]n|aplicaci[oó]n|sistema inform)/i,
+    preguntas: [
+      { id: "usuarios_licencia", texto: "¿Cuántos usuarios o licencias?", tipo: "numero" },
+      { id: "modalidad_licencia", texto: "¿Qué modalidad prefieres?", tipo: "opciones", opciones: ["Suscripción anual", "Licencia perpetua", "No lo sé"] },
+    ],
+    categoria: ["tecnolog", "software", "sistemas"], adjuntos: "Si tienes una cotización o propuesta del fabricante, adjúntala.",
+  },
+  {
+    id: "limpieza", nombre: "Limpieza", patron: /(limpieza|aseo|desinfecci)/i, recurrente: true,
+    preguntas: [
+      { id: "superficie", texto: "¿Qué superficie o cuántos ambientes?", tipo: "texto", ejemplo: "Ej.: 3 pisos de oficinas, 800 m²" },
+      { id: "horario", texto: "¿En qué horario y frecuencia?", tipo: "texto", ejemplo: "Ej.: lunes a viernes de 7:00 a 15:00" },
+    ],
+    categoria: ["limpieza", "servicio", "mantenimiento"], adjuntos: "Un plano o fotos de las áreas ayudan a cotizar.",
+  },
+  {
+    id: "seguridad", nombre: "Seguridad y protección", patron: /(vigilancia|guardia|seguridad|c[aá]mara|epp|protecci[oó]n personal|casco|guante|extintor)/i,
+    preguntas: [
+      { id: "norma", texto: "¿Debe cumplir alguna norma o certificación?", tipo: "texto", opcional: true, ejemplo: "Ej.: EN 374, certificado INEN" },
+    ],
+    categoria: ["seguridad", "epp", "suministro"], adjuntos: "Adjunta la ficha técnica o una foto del elemento actual.",
+  },
+  {
+    id: "capacitacion", nombre: "Capacitación", patron: /(capacitaci[oó]n|curso|taller|formaci[oó]n|entrenamiento)/i,
+    preguntas: [
+      { id: "participantes", texto: "¿Cuántos participantes?", tipo: "numero" },
+      { id: "modalidad", texto: "¿Modalidad?", tipo: "opciones", opciones: ["Presencial", "Virtual", "Mixta"] },
+    ],
+    categoria: ["capacit", "servicio", "talento"], adjuntos: "Si tienes el temario deseado, adjúntalo.",
+  },
+  {
+    id: "obra", nombre: "Obra o adecuación", patron: /(obra|construcci[oó]n|remodelaci[oó]n|adecuaci[oó]n|instalaci[oó]n el[eé]ctrica|ampliaci[oó]n)/i, proyecto: true,
+    preguntas: [
+      { id: "planos", texto: "¿Existen planos o diseños aprobados?", tipo: "opciones", opciones: ["Sí", "No", "En elaboración"] },
+      { id: "permisos", texto: "¿Requiere permisos municipales u otros?", tipo: "opciones", opciones: ["Sí", "No", "No lo sé"] },
+    ],
+    categoria: ["obra", "infraestructura", "construc", "mantenimiento"], adjuntos: "Adjunta planos, fotos del sitio y términos de referencia.",
+  },
+  {
+    id: "vehiculos", nombre: "Vehículos y transporte", patron: /(veh[ií]culo|camioneta|cami[oó]n|transporte|flota|movilizaci)/i,
+    preguntas: [
+      { id: "modalidad_vehiculo", texto: "¿Compra, alquiler o servicio de transporte?", tipo: "opciones", opciones: ["Compra", "Alquiler", "Servicio de transporte"] },
+    ],
+    categoria: ["vehic", "transporte", "flota"], adjuntos: "Adjunta la ficha técnica del vehículo de referencia si la tienes.",
+  },
+];
+
+/** Ejemplos de buenas descripciones (se muestran como ayuda). */
+export const EJEMPLOS: Record<NecesidadTipo, { mal: string; bien: string }> = {
+  PRODUCTO: { mal: "Necesitamos computadoras.", bien: "Necesitamos 10 laptops para los asesores comerciales que trabajan en campo. Los equipos actuales tienen más de 6 años y se bloquean al usar el sistema de pedidos. Deben tener 16 GB de RAM y batería de al menos 8 horas." },
+  SERVICIO: { mal: "Contratar mantenimiento.", bien: "Mantenimiento preventivo trimestral de 4 equipos de aire acondicionado de la oficina matriz durante 12 meses, con informe técnico por visita." },
+  RENOVACION: { mal: "Renovar limpieza.", bien: "Renovar por 12 meses el servicio de limpieza de la oficina matriz con el proveedor actual, que vence el 31/01. Mismas condiciones, pero agregar el piso 4." },
+  ESTUDIO_MERCADO: { mal: "Precios de cámaras.", bien: "Conocer precios y proveedores de sistemas de videovigilancia para 2 bodegas, para preparar el presupuesto del próximo año. No hay intención de compra inmediata." },
+  COMPARAR_OFERTAS: { mal: "Comparar ofertas.", bien: "Tenemos 3 propuestas de capacitación en Excel avanzado para 25 personas; necesitamos compararlas en precio, contenido y modalidad." },
+  PROYECTO: { mal: "Proyecto de bodega.", bien: "Implementar un sistema de estanterías y lectores de código de barras en la bodega central para reducir errores de despacho. Incluye diseño, suministro e instalación." },
+  OTRO: { mal: "Necesito algo para el área.", bien: "Describe qué necesitas, para qué lo usarás y qué problema resuelve. Compras te ayudará a darle forma." },
+};
+
+export const OPCIONES_PLANIFICACION = [["SI", "Sí"], ["NO", "No"], ["NO_SEGURO", "No estoy seguro"]] as const;
+export const OPCIONES_VALOR = [
+  ["CONOCIDO", "Sí, conozco el valor"], ["REFERENCIAL", "Tengo un valor referencial"],
+  ["DESCONOCIDO", "No conozco el costo de mercado"], ["EVALUACION", "Es un proyecto que requiere evaluación económica"],
+] as const;
+export const OPCIONES_DISPONIBILIDAD = [["CONFIRMADA", "Sí"], ["NO", "No"], ["PENDIENTE", "Pendiente de validación"], ["NO_EVALUADA", "Todavía no se ha evaluado"]] as const;
+
+export const APOYOS = [
+  ["PROVEEDORES", "Identificar proveedores potenciales"], ["ESTUDIO_MERCADO", "Realizar un estudio de mercado"],
+  ["COTIZACIONES", "Obtener cotizaciones"], ["COMPARAR_PROPUESTAS", "Comparar propuestas recibidas"],
+  ["NEGOCIAR", "Negociar condiciones comerciales"], ["RENOVACION", "Gestionar la renovación de un contrato"],
+  ["LICITACION", "Gestionar un proceso de licitación"], ["SEGUIMIENTO", "Dar seguimiento a una compra existente"],
+  ["ASESORIA", "Recibir asesoramiento sobre cómo estructurar el requerimiento"],
+] as const;
+export const NOMBRE_APOYO = Object.fromEntries(APOYOS) as Record<string, string>;
+
+export const TIPOS_DOCUMENTO = [
+  ["FOTOGRAFIA", "Fotografía"], ["FICHA_TECNICA", "Ficha técnica"], ["COTIZACION_REFERENCIA", "Cotización de referencia"],
+  ["TERMINOS_REFERENCIA", "Términos de referencia"], ["CONTRATO_ANTERIOR", "Contrato anterior"], ["RESPALDO_MONTO", "Respaldo del monto"], ["OTRO", "Otro documento"],
+] as const;
+export const NOMBRE_TIPO_DOCUMENTO = Object.fromEntries(TIPOS_DOCUMENTO) as Record<string, string>;
+
+export const NOMBRE_PENDIENTE: Record<string, string> = {
+  ESPECIFICACIONES: "Especificaciones técnicas", CRITERIOS_ACEPTACION: "Criterios de aceptación", LUGAR_ENTREGA: "Lugar de entrega",
+  CANTIDAD: "Cantidad", VALOR: "Valor estimado", PROVEEDOR: "Proveedor", FECHA_VENCIMIENTO: "Fecha de vencimiento del contrato", ALCANCE: "Alcance",
+};
+
+export const MENSAJES_PRESUPUESTO = {
+  sinCosto: "Si todavía no conoces el costo de mercado, puedes continuar. Compras podrá ayudarte a obtener referencias económicas.",
+  planificacion: "Que una necesidad esté contemplada en la planificación anual no significa que cuente automáticamente con presupuesto aprobado y disponible.",
+  autorizacion: "El registro de una solicitud no representa autorización para contratar.",
+};
+
+export const EMPRESA = "Grupo Consenso";
+export const UMBRAL_LICITACION = 50000;

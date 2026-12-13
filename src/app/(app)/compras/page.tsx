@@ -7,16 +7,17 @@ import { dinero } from "@/lib/solicitudes";
 import { tipoSolicitud } from "@/lib/plazos";
 import { Encabezado } from "@/components/Encabezado";
 import { EstadoSolicitud } from "@/components/EstadoSolicitud";
+import { MarcaLicitacion } from "@/components/MarcaLicitacion";
 import { Celda, Etiqueta, Tabla, Tarjeta } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Gestión de compras" };
 
 type Fila = {
   id: string; codigo: string; titulo: string; estado: string; monto_estimado: number; moneda: string; prioridad: string; tipo_compra: string | null;
-  fecha_requerida: string; aprobada_en: string | null; area: { nombre: string } | null; comprador: { nombre_completo: string } | null;
+  fecha_requerida: string; licitacion?: string; alerta_fragmentacion?: boolean; conocimiento_valor?: string | null; aprobada_en: string | null; area: { nombre: string } | null; comprador: { nombre_completo: string } | null;
 };
 
-const columnas = "id, codigo, titulo, estado, monto_estimado, moneda, prioridad, tipo_compra, fecha_requerida, aprobada_en, area:areas(nombre), comprador:perfiles!solicitudes_comprador_id_fkey(nombre_completo)";
+const columnas = "id, codigo, titulo, licitacion, alerta_fragmentacion, conocimiento_valor, estado, monto_estimado, moneda, prioridad, tipo_compra, fecha_requerida, aprobada_en, area:areas(nombre), comprador:perfiles!solicitudes_comprador_id_fkey(nombre_completo)";
 
 function TablaSolicitudes({ filas, conComprador }: { filas: Fila[]; conComprador?: boolean }) {
   const cols = ["Código", "Título", "Área", "Monto aprobado", "Tipo de compra", "Fecha requerida", ...(conComprador ? ["Comprador"] : []), "Estado"];
@@ -25,7 +26,7 @@ function TablaSolicitudes({ filas, conComprador }: { filas: Fila[]; conComprador
       {filas.map((f) => (
         <tr key={f.id}>
           <Celda className="whitespace-nowrap font-mono text-xs"><Link href={`/solicitudes/${f.id}`} className="text-blue-800 hover:underline">{f.codigo}</Link></Celda>
-          <Celda><Link href={`/solicitudes/${f.id}`} className="hover:underline">{f.titulo}</Link></Celda>
+          <Celda><Link href={`/solicitudes/${f.id}`} className="hover:underline">{f.titulo}</Link><MarcaLicitacion licitacion={f.licitacion} alerta={f.alerta_fragmentacion} conocimiento={f.conocimiento_valor} /></Celda>
           <Celda>{f.area?.nombre}</Celda>
           <Celda className="whitespace-nowrap">{dinero(f.monto_estimado, f.moneda)}</Celda>
           <Celda>{f.prioridad === "URGENTE" ? <Etiqueta color="rojo">Urgente</Etiqueta> : tipoSolicitud(f.prioridad, f.tipo_compra)}</Celda>

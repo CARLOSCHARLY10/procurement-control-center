@@ -172,7 +172,7 @@ export function FormularioSolicitud({ inicial, centros, categorias, plazos, crit
       </Seccion>
 
       <Seccion paso={3} titulo="Tipo de compra y fecha requerida" descripcion="El tipo de compra define cuánto toma comprar. Marque Urgente solo si cumple uno de sus criterios.">
-        <fieldset className="grid gap-3 md:grid-cols-3">
+        <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <legend className="mb-2 text-sm font-medium text-slate-700">Tipo de compra *</legend>
           {(Object.keys(OPCIONES_COMPRA) as (keyof typeof OPCIONES_COMPRA)[]).map((t) => {
             const activo = opcion === t;
@@ -190,7 +190,7 @@ export function FormularioSolicitud({ inicial, centros, categorias, plazos, crit
             );
           })}
           {!esUrgente && !d.tipo_compra && categoria?.tipo_compra_defecto && (
-            <p className="text-xs text-slate-500 md:col-span-3">Sugerido por la categoría {categoria.nombre}. Cámbielo si no corresponde.</p>
+            <p className="text-xs text-slate-500 sm:col-span-2 lg:col-span-4">Sugerido por la categoría {categoria.nombre}. Cámbielo si no corresponde.</p>
           )}
         </fieldset>
 

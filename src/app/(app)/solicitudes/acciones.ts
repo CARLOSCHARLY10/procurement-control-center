@@ -36,8 +36,8 @@ const esquemaSolicitud = z.object({
   requiere_capacitacion: marca,
   normas_requisitos: opcional(1000),
   contacto_tecnico: opcional(200),
-  // Un solo selector: Recurrente, No recurrente o Urgente (se guarda como prioridad + tipo de compra)
-  tipo_compra: z.union([z.literal("").transform(() => null), z.enum(["RECURRENTE", "NO_RECURRENTE", "URGENTE"])]).optional().transform((v) => v ?? null),
+  // Un solo selector: Recurrente, No recurrente, Proyecto / inversión o Urgente (se guarda como prioridad + tipo de compra)
+  tipo_compra: z.union([z.literal("").transform(() => null), z.enum(["RECURRENTE", "NO_RECURRENTE", "PROYECTO_INVERSION", "URGENTE"])]).optional().transform((v) => v ?? null),
   criterio_prioridad_id: z.union([z.literal("").transform(() => null), z.uuid()]).optional().transform((v) => v ?? null),
   justificacion_urgencia: opcional(2000),
   impacto_no_compra: opcional(1000),

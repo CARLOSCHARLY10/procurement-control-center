@@ -87,6 +87,15 @@ Plataforma web para gestionar solicitudes de compra, órdenes de compra, aprobac
 - **Un solo selector de tipo de compra** (*Tipos y tiempos de compra*): Recurrente, No recurrente o Urgente. Urgente exige elegir el criterio, justificar con hechos, explicar el impacto de no comprar y adjuntar un documento de respaldo. Reemplaza el correo de justificación de urgencia.
 - **Tiempos de compra** en días hábiles según el tipo de compra: Urgente 2 (manda sobre todo), Recurrente 7 y No recurrente 15, configurables por la Jefatura. La categoría sugiere el tipo y puede imponer un plazo propio mayor (p. ej. importaciones). Las antiguas prioridades Alta, Media y Baja se eliminaron. El formulario muestra la fecha más temprana posible y la base de datos rechaza fechas anteriores.
 
+## Asistente guiado del solicitante
+
+- **Nueva solicitud** abre un asistente de 7 etapas (¿qué necesitas?, tu necesidad, tipo y plazo, presupuesto, apoyo de Compras, adjuntos y resumen) con preguntas que cambian según la necesidad y lo que escribe el solicitante. El formulario completo sigue disponible.
+- Recomendaciones sin IA: tipo de compra (Recurrente, No recurrente o **Proyecto / inversión**), estudio de mercado, apoyo de Compras, datos faltantes y contradicciones. Nada se inventa: lo que falta queda *Pendiente de confirmar*.
+- Presupuesto separado en planificación anual, estimación y disponibilidad; la falta de valor o de presupuesto no impide registrar. La autorización es el flujo de aprobación.
+- **Licitación** calculada por la base de datos: valor total ≥ USD 50.000; valor desconocido queda por determinar; alerta de posible fraccionamiento.
+- Varios adjuntos por solicitud (arrastrar, cámara del móvil, descripción y tipo por archivo), validados en navegador, servidor (incluido el contenido) y base de datos.
+- Borradores guardados en cada etapa y recuperables. Detalle técnico en [docs/asistente-solicitante.md](docs/asistente-solicitante.md).
+
 ## Estructura
 
 ```
@@ -128,7 +137,8 @@ Los correos locales se ven en http://127.0.0.1:54324 (Mailpit).
 ## Pruebas
 
 ```bash
-npx supabase test db   # 269 pruebas de seguridad de la base de datos (RLS, roles, auditoría, solicitudes, aprobaciones, compras, adjuntos, recepción, comparador, ahorros, ficha técnica y prioridades)
+npm test               # 18 pruebas del motor del asistente
+npx supabase test db   # 303 pruebas de seguridad de la base de datos (RLS, roles, auditoría, solicitudes, aprobaciones, compras, adjuntos, recepción, comparador, ahorros, ficha técnica y prioridades)
 npm run lint
 npm run build
 ```

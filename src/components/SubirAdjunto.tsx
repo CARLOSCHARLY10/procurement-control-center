@@ -3,7 +3,8 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { crearClienteNavegador } from "@/lib/supabase/client";
 import { confirmarAdjunto, prepararAdjunto } from "@/app/(app)/adjuntos/acciones";
-import { TAMANO_MAXIMO, TIPOS_ARCHIVO, type EntidadAdjunto } from "@/lib/compras";
+import { type EntidadAdjunto } from "@/lib/compras";
+import { ACEPTA, tipoDeArchivo, validarArchivo } from "@/lib/archivos";
 import { Aviso } from "@/components/ui";
 
 /**
@@ -18,14 +19,15 @@ export function SubirAdjunto({ entidad, registroId, pagina }: { entidad: Entidad
   const [ocupado, setOcupado] = useState(false);
 
   async function subir(archivo: File) {
-    if (!(archivo.type in TIPOS_ARCHIVO)) return setEstado({ tipo: "error", texto: "Tipo de archivo no permitido. Use PDF, imagen, Word, Excel o texto." });
-    if (archivo.size > TAMANO_MAXIMO) return setEstado({ tipo: "error", texto: "El archivo debe pesar como máximo 10 MB." });
+    const tipo = tipoDeArchivo(archivo.name, archivo.type);
+    const invalido = validarArchivo(archivo.name, tipo, archivo.size);
+    if (invalido) return setEstado({ tipo: "error", texto: invalido });
     setOcupado(true);
     setEstado({ tipo: "info", texto: `Subiendo ${archivo.name}…` });
     try {
-      const reserva = await prepararAdjunto({ entidad, registroId, nombre: archivo.name, tipo: archivo.type, tamano: archivo.size });
+      const reserva = await prepararAdjunto({ entidad, registroId, nombre: archivo.name, tipo, tamano: archivo.size });
       if (reserva.error || !reserva.id || !reserva.ruta) throw new Error(reserva.error ?? "No se pudo preparar la carga.");
-      const { error } = await crearClienteNavegador().storage.from("adjuntos").upload(reserva.ruta, archivo, { contentType: archivo.type, upsert: false });
+      const { error } = await crearClienteNavegador().storage.from("adjuntos").upload(reserva.ruta, archivo, { contentType: tipo, upsert: false });
       if (error) throw new Error("No se pudo subir el archivo. Intente nuevamente.");
       const confirmacion = await confirmarAdjunto(reserva.id, pagina);
       if (confirmacion.error) throw new Error(confirmacion.error);
@@ -50,7 +52,7 @@ export function SubirAdjunto({ entidad, registroId, pagina }: { entidad: Entidad
           className="sr-only"
           aria-label="Adjuntar archivo"
           disabled={ocupado}
-          accept={Object.keys(TIPOS_ARCHIVO).join(",")}
+          accept={ACEPTA}
           onChange={(e) => e.target.files?.[0] && subir(e.target.files[0])}
         />
       </label>
