@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { diagnosticoLegibilidad, evaluarTexto, ordenarRedaccion, plantillaPara } from "./calidad";
-import { bloqueosDeTexto, estadoInicial, revisar, type EstadoAsistente } from "./motor";
+import { bloqueosDeTexto, bloqueosDelPaso, estadoInicial, primeraEtapaIncompleta, revisar, type EstadoAsistente } from "./motor";
 
 const e = (c: Partial<EstadoAsistente>): EstadoAsistente => ({ ...estadoInicial(), ...c });
 
@@ -103,5 +103,46 @@ describe("integración con la revisión del asistente", () => {
   it("los campos opcionales vacíos no bloquean", () => {
     const s = e({ necesidad_tipo: "PRODUCTO", titulo: "Laptops para asesores" });
     expect(bloqueosDeTexto(s)).toEqual([]);
+  });
+});
+
+describe("no se avanza de etapa con obligatorios incompletos o poco claros", () => {
+  const base = (c: Partial<EstadoAsistente>) => e({ necesidad_tipo: "PRODUCTO", ...c });
+  it("etapa 1 sin elegir necesidad", () => {
+    expect(bloqueosDelPaso(e({}), "2026-12-14", 1).map((b) => b.campo)).toEqual(["necesidad"]);
+  });
+  it("etapa 2: un problema muy general impide avanzar y señala el campo", () => {
+    const b = bloqueosDelPaso(base({ titulo: "Laptops para asesores", problema: "necesitamos computadoras" }), "2026-12-14", 2);
+    expect(b.find((x) => x.campo === "problema")?.texto).toMatch(/qué pasa hoy/);
+  });
+  it("etapa 2 completa y clara permite avanzar", () => {
+    const s = base({
+      titulo: "Laptops para asesores comerciales",
+      problema: "Las laptops actuales tienen 7 años y se bloquean; las necesitamos para atender a los clientes sin retrasos.",
+      items: [{ descripcion: "Laptop", cantidad: "10", unidad: "UND", precio: "" }], caracteristicas: "16 GB de RAM, SSD 512 GB, garantía 3 años",
+      ubicacion: "Oficina matriz", criterios_aceptacion: "Equipos nuevos en caja sellada, con factura", categoria_id: "c1",
+    });
+    expect(bloqueosDelPaso(s, "2026-12-14", 2)).toEqual([]);
+  });
+  it("«No lo sé todavía» sigue siendo una respuesta válida", () => {
+    const s = base({
+      titulo: "Laptops para asesores comerciales", problema: "Las laptops actuales tienen 7 años y se bloquean; las necesitamos para atender clientes.",
+      pendientes: ["CANTIDAD", "ESPECIFICACIONES", "LUGAR_ENTREGA", "CRITERIOS_ACEPTACION"], categoria_id: "c1",
+    });
+    expect(bloqueosDelPaso(s, "2026-12-14", 2)).toEqual([]);
+  });
+  it("etapa 3: fecha anterior a la mínima impide avanzar", () => {
+    const s = base({ tipo_compra: "RECURRENTE", fecha_requerida: "2026-12-15" });
+    expect(bloqueosDelPaso(s, "2026-12-14", 3, "2026-12-20").map((b) => b.campo)).toEqual(["fecha"]);
+  });
+  it("etapa 4: no conocer el costo ni tener presupuesto no bloquea", () => {
+    const s = base({ planificacion_anual: "NO", conocimiento_valor: "DESCONOCIDO", disponibilidad_presupuesto: "NO_EVALUADA", centro_costo_id: "cc", parte_de_mayor: "NO" });
+    expect(bloqueosDelPaso(s, "2026-12-14", 4)).toEqual([]);
+  });
+  it("etapa 4: sin responder las preguntas de presupuesto no se avanza", () => {
+    expect(bloqueosDelPaso(base({}), "2026-12-14", 4).map((b) => b.campo)).toEqual(["planificacion", "conocimiento", "disponibilidad", "centro", "parte_de_mayor"]);
+  });
+  it("indica la primera etapa incompleta para los saltos hacia adelante", () => {
+    expect(primeraEtapaIncompleta(base({ titulo: "Laptops" }), "2026-12-14", 5)).toBe(2);
   });
 });
