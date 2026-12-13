@@ -1,12 +1,12 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
-  APOYOS, EJEMPLOS, EMPRESA, MENSAJES_PRESUPUESTO, NECESIDADES, NOMBRE_APOYO, NOMBRE_NECESIDAD, OPCIONES_DISPONIBILIDAD,
-  OPCIONES_PLANIFICACION, OPCIONES_VALOR, ORIENTACION, type NecesidadTipo, type Pregunta,
+  APOYOS, CRITERIOS_RAPIDOS, EJEMPLOS, EMPRESA, MENSAJES_PRESUPUESTO, NECESIDADES, NOMBRE_APOYO, NOMBRE_NECESIDAD, OPCIONES_DISPONIBILIDAD,
+  OPCIONES_PLANIFICACION, OPCIONES_VALOR, ORIENTACION, UNIDADES, type NecesidadTipo, type Pregunta,
 } from "@/lib/asistente/catalogo";
 import {
-  apoyoRecomendado, bloqueosDeTexto, estadoInicial, evaluarLicitacion, generarDescripcion, generarEspecificaciones, montoTotal, necesidadSugerida, normalizar,
+  apoyoRecomendado, bloqueosDelPaso, estadoInicial, OBLIGATORIAS, primeraEtapaIncompleta, evaluarLicitacion, generarDescripcion, generarEspecificaciones, montoTotal, necesidadSugerida, normalizar,
   pendientesDeConfirmar, preguntasCondicionales, recomendarEstudio, revisar, temasDetectados, tipoRecomendado, type EstadoAsistente, type Hallazgo,
 } from "@/lib/asistente/motor";
 import { diasCompra, fechaLegible, sumarDiasHabiles, type CategoriaFicha, type CriterioPrioridad, type Plazo } from "@/lib/plazos";
@@ -36,6 +36,12 @@ const TITULO_POR_NECESIDAD: Record<NecesidadTipo, [string, string]> = {
   OTRO: ["¿Qué necesitas?", "Descríbelo con tus palabras"],
 };
 
+/** Agrega una frase a un texto, separada por punto y coma, terminando en punto. */
+function agregarFrase(texto: string, frase: string) {
+  const base = texto.trim().replace(/[.;,\s]+$/, "");
+  return base ? `${base}; ${frase.charAt(0).toLowerCase()}${frase.slice(1)}.` : `${frase}.`;
+}
+
 function Marca({ opcional, recomendado }: { opcional?: boolean; recomendado?: boolean }) {
   if (recomendado) return <span className="ml-2 rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-medium text-blue-800">Recomendado</span>;
   return opcional
@@ -43,12 +49,27 @@ function Marca({ opcional, recomendado }: { opcional?: boolean; recomendado?: bo
     : <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">Obligatorio</span>;
 }
 
-function Campo({ etiqueta, opcional, recomendado, porque, ejemplo, children, noSe }: {
+/** Mensajes de lo que falta en la etapa, por campo (solo después de intentar avanzar). */
+const Errores = createContext<Map<string, string>>(new Map());
+const idCampo = (campo: string) => `campo-${campo.replace(/\./g, "-")}`;
+
+function MensajeError({ campos }: { campos?: string[] }) {
+  const errores = useContext(Errores);
+  const textos = (campos ?? []).map((c) => errores.get(c)).filter(Boolean);
+  if (!textos.length) return null;
+  return <>{textos.map((t) => <p key={t} role="alert" className="text-xs font-medium text-red-700">⚠️ {t}</p>)}</>;
+}
+
+function Campo({ etiqueta, opcional, recomendado, porque, ejemplo, children, noSe, campo }: {
   etiqueta: string; opcional?: boolean; recomendado?: boolean; porque?: string; ejemplo?: string; children: ReactNode;
-  noSe?: { activo: boolean; cambiar: (v: boolean) => void; texto?: string };
+  noSe?: { activo: boolean; cambiar: (v: boolean) => void; texto?: string }; campo?: string;
 }) {
+  const errores = useContext(Errores);
+  const error = campo ? errores.has(campo) : false;
   return (
-    <div className="space-y-1.5">
+    <div id={campo ? idCampo(campo) : undefined} data-error={error || undefined}
+      className={`space-y-1.5 ${error ? "-m-2 rounded-lg bg-red-50/60 p-2 ring-2 ring-red-300" : ""}`}>
+      <MensajeError campos={campo ? [campo] : undefined} />
       <p className="text-sm font-medium text-slate-800">{etiqueta}<Marca opcional={opcional} recomendado={recomendado} /></p>
       {porque && <p className="text-xs text-slate-500">ⓘ {porque}</p>}
       {!noSe?.activo && children}
@@ -81,10 +102,14 @@ function Aviso({ tono = "info", children }: { tono?: "info" | "alerta" | "exito"
   return <div role={tono === "error" ? "alert" : "status"} className={`rounded-lg border px-3 py-2 text-sm ${c}`}>{children}</div>;
 }
 
-function Bloque({ titulo, children, descripcion }: { titulo: string; descripcion?: string; children: ReactNode }) {
+function Bloque({ titulo, children, descripcion, campos }: { titulo: string; descripcion?: string; children: ReactNode; campos?: string[] }) {
+  const errores = useContext(Errores);
+  const error = (campos ?? []).some((c) => errores.has(c));
   return (
-    <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section id={campos?.length ? idCampo(campos[0]) : undefined} data-error={error || undefined}
+      className={`space-y-4 rounded-xl border bg-white p-5 shadow-sm ${error ? "border-red-300 ring-2 ring-red-200" : "border-slate-200"}`}>
       <div><h3 className="font-semibold text-slate-900">{titulo}</h3>{descripcion && <p className="text-sm text-slate-600">{descripcion}</p>}</div>
+      <MensajeError campos={campos} />
       {children}
     </section>
   );
@@ -92,7 +117,7 @@ function Bloque({ titulo, children, descripcion }: { titulo: string; descripcion
 
 export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy, usuario, adjuntosIniciales }: {
   inicial?: EstadoAsistente; centros: Centro[]; categorias: CategoriaFicha[]; plazos: Plazo[]; criterios: CriterioPrioridad[]; hoy: string;
-  usuario: { id: string; nombre: string; areaId: string | null; areaNombre: string | null }; adjuntosIniciales: number;
+  usuario: { id: string; nombre: string; areaId: string | null; areaNombre: string | null; ubicaciones: string[] }; adjuntosIniciales: number;
 }) {
   const router = useRouter();
   const [e, setE] = useState<EstadoAsistente>(() => {
@@ -139,8 +164,6 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
   const grupos = useMemo(() => preguntasCondicionales(e), [e]);
   const recomendado = tipoRecomendado(e, categoria?.tipo_compra_defecto);
   const licitacion = evaluarLicitacion(e);
-  const hallazgos = revisar(e, hoy);
-  const bloqueos = bloqueosDeTexto(e);
   const estudio = recomendarEstudio(e);
   const apoyoSug = apoyoRecomendado(e);
   const total = montoTotal(e);
@@ -152,6 +175,12 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
   const tipoPlazo = e.tipo_compra || recomendado.tipo;
   const dias = diasCompra(plazos, e.urgente ? "URGENTE" : "NORMAL", tipoPlazo, categoria);
   const minima = sumarDiasHabiles(hoy, dias);
+  const hallazgos = revisar(e, hoy, minima);
+  // Lo que impide pasar de esta etapa (en la última: lo que impide enviar)
+  const bloqueosPaso = bloqueosDelPaso(e, hoy, e.paso, minima);
+  const faltanParaEnviar = hallazgos.filter((h) => h.tipo === "falta");
+  const [intento, setIntento] = useState<number | null>(null);
+  const errores = new Map(intento === e.paso ? bloqueosPaso.filter((b) => b.campo).map((b) => [b.campo!, b.texto] as const) : []);
 
   async function guardar(paso: number): Promise<string | undefined> {
     const estado = { ...e, paso };
@@ -175,6 +204,33 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
     if (paso === 6 && !id) { setGuardado({ error: "Para adjuntar archivos primero indica qué necesitas (etapa 2)." }); return; }
     setE((x) => ({ ...x, paso, id: id ?? x.id }));
     arriba.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  /** Lleva al solicitante al campo que falta y lo enfoca. */
+  function señalar(campo?: string) {
+    setTimeout(() => {
+      const el = (campo && document.getElementById(idCampo(campo))) || document.querySelector("[data-error]");
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      (el.querySelector("input:not([type=checkbox]),textarea,select,[role=radio],button") as HTMLElement | null)?.focus({ preventScroll: true });
+    }, 80);
+  }
+
+  /** Avanza solo si los datos obligatorios de la etapa están completos y claros. */
+  async function avanzar(destino = e.paso + 1) {
+    const incompleta = primeraEtapaIncompleta(e, hoy, destino, minima);
+    if (incompleta === null) { setIntento(null); await ir(destino); return; }
+    if (incompleta !== e.paso) await ir(incompleta);
+    else if (e.titulo.trim().length >= 3) void guardar(e.paso); // se guarda el avance aunque no pueda continuar
+    setIntento(incompleta);
+    señalar(revisar(e, hoy, minima).find((h) => h.tipo === "falta" && h.paso === incompleta)?.campo);
+  }
+
+  /** Desde el resumen: ir a la etapa de un dato pendiente y marcarlo. */
+  async function corregir(paso: number, campo?: string) {
+    await ir(paso);
+    setIntento(paso);
+    señalar(campo);
   }
 
   async function enviar() {
@@ -214,7 +270,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
             const pendiente = hallazgos.some((h) => h.paso === n && h.tipo === "falta");
             return (
               <li key={nombre} className="flex-1">
-                <button type="button" onClick={() => n !== e.paso && ir(n)} disabled={n > 1 && !e.necesidad_tipo}
+                <button type="button" onClick={() => (n < e.paso ? ir(n) : n > e.paso && avanzar(n))} disabled={n > 1 && !e.necesidad_tipo}
                   aria-current={n === e.paso ? "step" : undefined}
                   className={`w-full rounded-lg px-2 py-1.5 text-left text-xs transition disabled:opacity-40 ${n === e.paso ? "bg-blue-50 font-semibold text-blue-800" : "text-slate-600 hover:bg-slate-50"}`}>
                   <span className={`mr-1 inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] ${n < e.paso && !pendiente ? "bg-emerald-600 text-white" : n === e.paso ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-600"}`}>
@@ -229,11 +285,21 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
       </nav>
 
       {guardado.error && <Aviso tono="error">{guardado.error}</Aviso>}
+      {intento === e.paso && bloqueosPaso.length > 0 && e.paso < 7 && (
+        <div id="faltan-etapa" role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">
+          <p className="font-medium">Para continuar, completa {bloqueosPaso.length === 1 ? "este dato" : `estos ${bloqueosPaso.length} datos`}:</p>
+          <ul className="mt-1 space-y-0.5">
+            {bloqueosPaso.map((b) => <li key={b.texto}><button type="button" className="text-left underline-offset-2 hover:underline" onClick={() => señalar(b.campo)}>• {b.texto}</button></li>)}
+          </ul>
+          <p className="mt-1 text-xs">Si no conoces un dato, usa «No lo sé todavía» donde aparezca: quedará como pendiente y Compras te ayudará. Tu avance ya está guardado.</p>
+        </div>
+      )}
 
+      <Errores.Provider value={errores}>
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           {e.paso === 1 && (
-            <Bloque titulo="¿Qué necesitas gestionar con el área de Compras?" descripcion="Elige la opción que mejor describa tu necesidad. Cada una te hará preguntas distintas.">
+            <Bloque campos={["necesidad"]} titulo="¿Qué necesitas gestionar con el área de Compras?" descripcion="Elige la opción que mejor describa tu necesidad. Cada una te hará preguntas distintas.">
               <div className="grid gap-3 sm:grid-cols-2">
                 {NECESIDADES.map((n) => (
                   <button key={n.id} type="button" aria-pressed={e.necesidad_tipo === n.id}
@@ -276,11 +342,11 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
             <>
               <Bloque titulo="Cuéntanos qué necesitas" descripcion="Responde con tus palabras. No necesitas conocer términos técnicos de Compras.">
                 <p className="text-xs text-slate-500"><Marca /> necesario para enviar (o márcalo como &quot;No lo sé&quot;) · <Marca recomendado /> ayuda a cotizar mejor · <Marca opcional /> si lo tienes</p>
-                <Campo etiqueta={TITULO_POR_NECESIDAD[e.necesidad_tipo][0]} porque="Es el nombre corto con el que Compras y los aprobadores identificarán tu solicitud.">
+                <Campo campo="titulo" etiqueta={TITULO_POR_NECESIDAD[e.necesidad_tipo][0]} porque="Es el nombre corto con el que Compras y los aprobadores identificarán tu solicitud.">
                   <input aria-label="Qué necesitas" className={clase} maxLength={150} value={e.titulo} placeholder={TITULO_POR_NECESIDAD[e.necesidad_tipo][1]} onChange={(x) => cambiar({ titulo: x.target.value })} />
                   <GuiaTexto valor={e.titulo} campo="titulo" necesidad={e.necesidad_tipo} aplicar={(v) => cambiar({ titulo: v })} />
                 </Campo>
-                <Campo etiqueta="¿Qué problema o necesidad buscas resolver?" porque="Ayuda a Compras a proponer alternativas, incluso mejores que la que imaginas.">
+                <Campo campo="problema" etiqueta="¿Qué problema o necesidad buscas resolver?" porque="Ayuda a Compras a proponer alternativas, incluso mejores que la que imaginas.">
                   <textarea aria-label="Problema o necesidad" rows={3} maxLength={2000} className={clase} value={e.problema} onChange={(x) => cambiar({ problema: x.target.value })}
                     placeholder="Ej.: los equipos actuales tienen más de 6 años y se bloquean al usar el sistema de pedidos." />
                   <GuiaTexto valor={e.problema} campo="problema" necesidad={e.necesidad_tipo} aplicar={(v) => cambiar({ problema: v })} />
@@ -303,7 +369,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                   )}
                 </div>
                 {e.necesidad_tipo === "PRODUCTO" && (
-                  <Campo etiqueta="¿Qué cantidad necesitas?" porque="Con la cantidad, Compras pide precios por volumen." noSe={{ activo: e.pendientes.includes("CANTIDAD"), cambiar: (v) => pend("CANTIDAD", v) }}>
+                  <Campo campo="cantidad" etiqueta="¿Qué cantidad necesitas?" porque="Con la cantidad, Compras pide precios por volumen." noSe={{ activo: e.pendientes.includes("CANTIDAD"), cambiar: (v) => pend("CANTIDAD", v) }}>
                     <div className="space-y-2">
                       {e.items.map((it, i) => (
                         <div key={i} className="grid grid-cols-6 gap-2">
@@ -311,12 +377,14 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                             onChange={(x) => cambiar({ items: e.items.map((y, j) => (j === i ? { ...y, descripcion: x.target.value } : y)) })} />
                           <input aria-label={`Cantidad ítem ${i + 1}`} type="number" min="0" step="any" className={`${clase} col-span-3 sm:col-span-1`} value={it.cantidad}
                             onChange={(x) => cambiar({ items: e.items.map((y, j) => (j === i ? { ...y, cantidad: x.target.value } : y)) })} />
-                          <input aria-label={`Unidad ítem ${i + 1}`} className={`${clase} col-span-2 sm:col-span-1`} maxLength={20} value={it.unidad}
+                          <input aria-label={`Unidad ítem ${i + 1}`} list="unidades-asistente" className={`${clase} col-span-2 sm:col-span-1`} maxLength={20} value={it.unidad}
                             onChange={(x) => cambiar({ items: e.items.map((y, j) => (j === i ? { ...y, unidad: x.target.value } : y)) })} />
                           {e.items.length > 1 && <button type="button" className="text-xs text-red-700" onClick={() => cambiar({ items: e.items.filter((_, j) => j !== i) })}>Quitar</button>}
                         </div>
                       ))}
                       <button type="button" className="text-sm text-blue-700 hover:underline" onClick={() => cambiar({ items: [...e.items, { descripcion: "", cantidad: "1", unidad: "UND", precio: "" }] })}>+ Agregar otro producto</button>
+                      <datalist id="unidades-asistente">{UNIDADES.map((u) => <option key={u} value={u} />)}</datalist>
+                      <p className="text-xs text-slate-500">Unidad: elige de la lista (UND, CAJA, RESMA, LITRO…) o escribe otra.</p>
                     </div>
                   </Campo>
                 )}
@@ -337,24 +405,37 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
 
               <Bloque titulo="Detalles para cotizar" descripcion="Si no conoces alguna respuesta, márcala y Compras te ayudará.">
                 {e.necesidad_tipo !== "COMPARAR_OFERTAS" && (
-                  <Campo etiqueta="¿Qué características son indispensables?" porque="Son las condiciones que toda oferta debe cumplir. Sin ellas, los proveedores cotizan cosas distintas."
+                  <Campo campo="caracteristicas" etiqueta="¿Qué características son indispensables?" porque="Son las condiciones que toda oferta debe cumplir. Sin ellas, los proveedores cotizan cosas distintas."
                     ejemplo="Ej.: 16 GB de RAM, batería de 8 horas, garantía de 3 años en sitio." noSe={{ activo: e.pendientes.includes("ESPECIFICACIONES"), cambiar: (v) => pend("ESPECIFICACIONES", v) }}>
                     <textarea aria-label="Características indispensables" rows={3} maxLength={3000} className={clase} value={e.caracteristicas} onChange={(x) => cambiar({ caracteristicas: x.target.value })} />
                     <GuiaTexto valor={e.caracteristicas} campo="caracteristicas" necesidad={e.necesidad_tipo} aplicar={(v) => cambiar({ caracteristicas: v })} />
                   </Campo>
                 )}
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Campo etiqueta="¿En qué ubicación se requiere?" opcional={e.necesidad_tipo === "ESTUDIO_MERCADO"} noSe={{ activo: e.pendientes.includes("LUGAR_ENTREGA"), cambiar: (v) => pend("LUGAR_ENTREGA", v) }}>
+                  <Campo campo="ubicacion" etiqueta="¿En qué ubicación se requiere?" opcional={e.necesidad_tipo === "ESTUDIO_MERCADO"} noSe={{ activo: e.pendientes.includes("LUGAR_ENTREGA"), cambiar: (v) => pend("LUGAR_ENTREGA", v) }}>
                     <input aria-label="Ubicación" className={clase} maxLength={300} value={e.ubicacion} onChange={(x) => cambiar({ ubicacion: x.target.value })} placeholder="Ej.: Oficina matriz, Guayaquil" />
                     <GuiaTexto compacto valor={e.ubicacion} campo="ubicacion" aplicar={(v) => cambiar({ ubicacion: v })} />
+                    {usuario.ubicaciones.length > 0 && !e.ubicacion && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                        <span className="text-slate-500">Usadas antes:</span>
+                        {usuario.ubicaciones.map((u) => <button key={u} type="button" onClick={() => cambiar({ ubicacion: u })} className="rounded-full border border-slate-300 px-2 py-0.5 text-slate-700 hover:border-blue-400">{u}</button>)}
+                      </div>
+                    )}
                   </Campo>
                   <Campo etiqueta="¿Conoces algún proveedor o lo has usado antes?" opcional porque="Solo como referencia: Compras podrá invitar a otros proveedores.">
                     <input aria-label="Proveedor conocido" className={clase} maxLength={300} value={e.proveedor_conocido} onChange={(x) => cambiar({ proveedor_conocido: x.target.value })} />
                   </Campo>
                 </div>
-                <Campo etiqueta="¿Cómo sabrás que lo recibido es correcto?" porque="Son los criterios de aceptación: lo que se revisará al recibir." ejemplo="Ej.: equipos nuevos, en caja sellada, con la configuración solicitada y factura."
+                <Campo campo="criterios_aceptacion" etiqueta="¿Cómo sabrás que lo recibido es correcto?" porque="Son los criterios de aceptación: lo que se revisará al recibir." ejemplo="Ej.: equipos nuevos, en caja sellada, con la configuración solicitada y factura."
                   noSe={{ activo: e.pendientes.includes("CRITERIOS_ACEPTACION"), cambiar: (v) => pend("CRITERIOS_ACEPTACION", v) }}>
                   <textarea aria-label="Criterios de aceptación" rows={2} className={clase} maxLength={2000} value={e.criterios_aceptacion} onChange={(x) => cambiar({ criterios_aceptacion: x.target.value })} />
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="text-slate-500">Agrega con un clic:</span>
+                    {CRITERIOS_RAPIDOS[e.necesidad_tipo].filter((c) => !normalizar(e.criterios_aceptacion).includes(normalizar(c))).map((c) => (
+                      <button key={c} type="button" onClick={() => cambiar({ criterios_aceptacion: agregarFrase(e.criterios_aceptacion, c) })}
+                        className="rounded-full border border-slate-300 px-2 py-0.5 text-slate-700 hover:border-blue-400">+ {c}</button>
+                    ))}
+                  </div>
                   <GuiaTexto valor={e.criterios_aceptacion} campo="criterios_aceptacion" necesidad={e.necesidad_tipo} aplicar={(v) => cambiar({ criterios_aceptacion: v })} />
                 </Campo>
                 {e.r.modelo_referencia && (
@@ -363,7 +444,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                     Acepto marcas o modelos equivalentes (recomendado: más ofertas y mejor precio)
                   </label>
                 )}
-                <Campo etiqueta="Categoría de compra" porque="Define quién gestiona tu compra y qué reglas de aprobación aplican.">
+                <Campo campo="categoria" etiqueta="Categoría de compra" porque="Define quién gestiona tu compra y qué reglas de aprobación aplican.">
                   <select aria-label="Categoría de compra" className={clase} value={e.categoria_id} onChange={(x) => cambiar({ categoria_id: x.target.value })}>
                     <option value="">Selecciona…</option>
                     {categorias.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
@@ -378,7 +459,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
 
           {e.paso === 3 && (
             <>
-              <Bloque titulo="Tipo de compra" descripcion="No necesitas conocer la terminología: te recomendamos una opción según tus respuestas y puedes corregirla.">
+              <Bloque campos={["tipo"]} titulo="Tipo de compra" descripcion="No necesitas conocer la terminología: te recomendamos una opción según tus respuestas y puedes corregirla.">
                 <Aviso tono="exito">💡 Te recomendamos <strong>{TIPOS[recomendado.tipo].nombre}</strong> porque {recomendado.motivo}</Aviso>
                 <div className="grid gap-3 md:grid-cols-3" role="radiogroup" aria-label="Tipo de compra">
                   {(Object.keys(TIPOS) as (keyof typeof TIPOS)[]).map((k) => (
@@ -397,17 +478,17 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                 <Chips nombre="Es urgente" opciones={[["NO", "No, es una compra planificada"], ["SI", "Sí, es urgente"]]} valor={e.urgente ? "SI" : "NO"} cambiar={(v) => cambiar({ urgente: v === "SI" })} />
                 {e.urgente && (
                   <div className="space-y-4">
-                    <Campo etiqueta="Criterio que justifica la urgencia">
+                    <Campo campo="criterio_urgencia" etiqueta="Criterio que justifica la urgencia">
                       <select aria-label="Criterio de urgencia" className={clase} value={e.criterio_prioridad_id} onChange={(x) => cambiar({ criterio_prioridad_id: x.target.value })}>
                         <option value="">Selecciona el criterio…</option>
                         {criterios.filter((c) => c.prioridad === "URGENTE").map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
                       </select>
                     </Campo>
-                    <Campo etiqueta="¿Qué pasó? (hechos concretos)" ejemplo="Ej.: el sello de la bomba gotea desde el lunes; mantenimiento estima falla total en 10 días.">
+                    <Campo campo="justificacion_urgencia" etiqueta="¿Qué pasó? (hechos concretos)" ejemplo="Ej.: el sello de la bomba gotea desde el lunes; mantenimiento estima falla total en 10 días.">
                       <textarea aria-label="Justificación de la urgencia" rows={2} maxLength={2000} className={clase} value={e.justificacion_urgencia} onChange={(x) => cambiar({ justificacion_urgencia: x.target.value })} />
                       <GuiaTexto valor={e.justificacion_urgencia} campo="justificacion_urgencia" aplicar={(v) => cambiar({ justificacion_urgencia: v })} />
                     </Campo>
-                    <Campo etiqueta="¿Qué pasa si no llega a tiempo?">
+                    <Campo campo="impacto_no_compra" etiqueta="¿Qué pasa si no llega a tiempo?">
                       <input aria-label="Impacto de no comprar" className={clase} maxLength={1000} value={e.impacto_no_compra} onChange={(x) => cambiar({ impacto_no_compra: x.target.value })} />
                       <GuiaTexto valor={e.impacto_no_compra} campo="impacto_no_compra" aplicar={(v) => cambiar({ impacto_no_compra: v })} />
                     </Campo>
@@ -416,7 +497,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                 )}
               </Bloque>
               <Bloque titulo="¿Para cuándo lo necesitas?">
-                <Campo etiqueta="Fecha requerida" porque={`Compras necesita al menos ${dias} días hábiles para cotizar, aprobar y emitir la orden${e.urgente ? " (urgente)" : ""}. El plazo de entrega del proveedor se suma después.`}>
+                <Campo campo="fecha" etiqueta="Fecha requerida" porque={`Compras necesita al menos ${dias} días hábiles para cotizar, aprobar y emitir la orden${e.urgente ? " (urgente)" : ""}. El plazo de entrega del proveedor se suma después.`}>
                   <input aria-label="Fecha requerida" type="date" min={minima} className={`${clase} max-w-xs`} value={e.fecha_requerida} onChange={(x) => cambiar({ fecha_requerida: x.target.value })} />
                   <p className="text-xs text-slate-600">Fecha más temprana posible: <strong>{fechaLegible(minima)}</strong> <button type="button" className="ml-2 text-blue-700 underline" onClick={() => cambiar({ fecha_requerida: minima })}>Usar esta fecha</button></p>
                 </Campo>
@@ -428,10 +509,10 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
           {e.paso === 4 && (
             <>
               <Aviso tono="info">{MENSAJES_PRESUPUESTO.planificacion}</Aviso>
-              <Bloque titulo="A. ¿Esta necesidad fue considerada en la planificación anual de tu área?">
+              <Bloque campos={["planificacion"]} titulo="A. ¿Esta necesidad fue considerada en la planificación anual de tu área?">
                 <Chips nombre="Planificación anual" opciones={OPCIONES_PLANIFICACION} valor={e.planificacion_anual} cambiar={(v) => cambiar({ planificacion_anual: v as EstadoAsistente["planificacion_anual"] })} />
               </Bloque>
-              <Bloque titulo="B. ¿Conoces el valor estimado de esta adquisición?">
+              <Bloque campos={["conocimiento", "monto"]} titulo="B. ¿Conoces el valor estimado de esta adquisición?">
                 <Chips nombre="Valor estimado" opciones={OPCIONES_VALOR} valor={e.conocimiento_valor} cambiar={(v) => cambiar({ conocimiento_valor: v as EstadoAsistente["conocimiento_valor"] })} />
                 {(e.conocimiento_valor === "DESCONOCIDO" || e.conocimiento_valor === "EVALUACION") && <Aviso tono="exito">{MENSAJES_PRESUPUESTO.sinCosto}</Aviso>}
                 {(e.conocimiento_valor === "CONOCIDO" || e.conocimiento_valor === "REFERENCIAL") && (
@@ -471,12 +552,12 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                   </div>
                 )}
               </Bloque>
-              <Bloque titulo="C. ¿Existe disponibilidad presupuestaria confirmada?" descripcion="No bloquea tu registro: solo ayuda a Compras y a los aprobadores.">
+              <Bloque campos={["disponibilidad"]} titulo="C. ¿Existe disponibilidad presupuestaria confirmada?" descripcion="No bloquea tu registro: solo ayuda a Compras y a los aprobadores.">
                 <Chips nombre="Disponibilidad presupuestaria" opciones={OPCIONES_DISPONIBILIDAD} valor={e.disponibilidad_presupuesto} cambiar={(v) => cambiar({ disponibilidad_presupuesto: v as EstadoAsistente["disponibilidad_presupuesto"] })} />
               </Bloque>
               <Bloque titulo="D. Responsable del gasto">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Campo etiqueta="Centro de costo o área responsable">
+                  <Campo campo="centro" etiqueta="Centro de costo o área responsable">
                     <select aria-label="Centro de costo" className={clase} value={e.centro_costo_id} onChange={(x) => cambiar({ centro_costo_id: x.target.value })}>
                       <option value="">Selecciona…</option>
                       {centros.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
@@ -486,7 +567,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                     <input aria-label="Partida presupuestaria" className={clase} maxLength={120} value={e.partida_presupuestaria} onChange={(x) => cambiar({ partida_presupuestaria: x.target.value })} />
                   </Campo>
                 </div>
-                <Campo etiqueta="¿Esta solicitud es parte de una necesidad mayor que se pedirá por partes?" porque="El umbral de licitación se evalúa sobre el valor total de la contratación. No se permite fraccionar una necesidad.">
+                <Campo campo="parte_de_mayor" etiqueta="¿Esta solicitud es parte de una necesidad mayor que se pedirá por partes?" porque="El umbral de licitación se evalúa sobre el valor total de la contratación. No se permite fraccionar una necesidad.">
                   <Chips nombre="Parte de una necesidad mayor" opciones={[["NO", "No, es la necesidad completa"], ["SI", "Sí, es una parte"]]} valor={e.parte_de_mayor} cambiar={(v) => cambiar({ parte_de_mayor: v as "SI" | "NO" })} />
                 </Campo>
                 {e.parte_de_mayor === "SI" && (
@@ -500,7 +581,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
           )}
 
           {e.paso === 5 && (
-            <Bloque titulo="¿Qué esperas del área de Compras?" descripcion="Puedes elegir varias. Marcamos lo que recomendamos según tus respuestas.">
+            <Bloque campos={["apoyo"]} titulo="¿Qué esperas del área de Compras?" descripcion="Puedes elegir varias. Marcamos lo que recomendamos según tus respuestas.">
               <div className="grid gap-2 sm:grid-cols-2">
                 {APOYOS.map(([k, v]) => {
                   const activo = e.apoyo_compras.includes(k);
@@ -537,7 +618,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
           )}
 
           {e.paso === 7 && (
-            <Resumen e={e} cambiar={cambiar} ir={ir} centros={centros} categorias={categorias} criterios={criterios} usuario={usuario} adjuntos={adjuntos}
+            <Resumen e={e} cambiar={cambiar} ir={ir} corregir={corregir} centros={centros} categorias={categorias} criterios={criterios} usuario={usuario} adjuntos={adjuntos}
               descripcionGenerada={descripcionGenerada} licitacion={licitacion} total={total} hallazgos={hallazgos} />
           )}
 
@@ -546,9 +627,13 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
             <button type="button" onClick={() => ir(e.paso - 1)} disabled={e.paso === 1} className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 disabled:opacity-40">← Atrás</button>
             <button type="button" onClick={() => guardar(e.paso)} disabled={e.titulo.trim().length < 3 || guardado.guardando} className="text-sm text-slate-700 underline disabled:opacity-40">Guardar<span className="hidden sm:inline"> borrador</span></button>
             {e.paso < 7 ? (
-              <button type="button" onClick={() => ir(e.paso + 1)} disabled={!e.necesidad_tipo || (e.paso === 2 && e.titulo.trim().length < 3)} className="shrink-0 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-800 disabled:opacity-40">Siguiente →</button>
+              <div className="flex shrink-0 items-center gap-2">
+                {bloqueosPaso.length > 0 && <span className="hidden text-xs text-amber-800 md:inline">{bloqueosPaso.length === 1 ? "Falta 1 dato" : `Faltan ${bloqueosPaso.length} datos`}</span>}
+                <button type="button" onClick={() => avanzar()} aria-describedby={bloqueosPaso.length ? "faltan-etapa" : undefined}
+                  className={`rounded-lg px-4 py-2 text-sm font-medium text-white shadow-sm ${bloqueosPaso.length ? "bg-slate-500 hover:bg-slate-600" : "bg-blue-700 hover:bg-blue-800"}`}>Siguiente →</button>
+              </div>
             ) : (
-              <button type="button" onClick={enviar} disabled={enviando || bloqueos.length > 0} title={bloqueos.length ? "Corrige los textos que no se entienden antes de enviar" : undefined} className="shrink-0 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-emerald-800 disabled:opacity-50">{enviando ? "Enviando…" : <>Confirmar y enviar<span className="hidden sm:inline"> a aprobación</span></>}</button>
+              <button type="button" onClick={enviar} disabled={enviando || faltanParaEnviar.length > 0} title={faltanParaEnviar.length ? "Completa los datos pendientes antes de enviar" : undefined} className="shrink-0 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-emerald-800 disabled:opacity-50">{enviando ? "Enviando…" : <>Confirmar y enviar<span className="hidden sm:inline"> a aprobación</span></>}</button>
             )}
           </div>
         </div>
@@ -558,6 +643,11 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
           <div className="rounded-xl border border-blue-200 bg-gradient-to-b from-blue-50 to-white p-4 shadow-sm">
             <p className="flex items-center gap-2 text-sm font-semibold text-blue-900"><span aria-hidden>🤖</span> Asistente de Compras</p>
             <p className="mt-1 text-xs text-slate-600">Reviso tus respuestas y te oriento. No invento datos: tú confirmas todo.</p>
+            {e.paso < 7 && (
+              <p className={`mt-3 rounded-md px-2 py-1 text-xs font-medium ${bloqueosPaso.length ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`}>
+                {bloqueosPaso.length === 1 ? "Falta 1 dato obligatorio para continuar" : bloqueosPaso.length ? `Faltan ${bloqueosPaso.length} datos obligatorios para continuar` : "✓ Puedes continuar a la siguiente etapa"}
+              </p>
+            )}
             {delPaso.length === 0 ? (
               <p className="mt-3 text-sm text-emerald-800">✓ Esta etapa se ve bien.</p>
             ) : (
@@ -585,6 +675,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
           </div>
         </aside>
       </div>
+      </Errores.Provider>
     </div>
   );
 }
@@ -594,12 +685,10 @@ function ItemHallazgo({ h }: { h: Hallazgo }) {
   return <li className={`flex gap-2 text-sm ${estilo[1]}`}><span aria-hidden>{estilo[0]}</span><span>{h.texto}</span></li>;
 }
 
-/** Preguntas condicionales que el asistente exige (las demás son recomendadas). */
-const OBLIGATORIAS = new Set(["alcance", "proveedor_actual", "fecha_vencimiento"]);
 
 function PreguntaDinamica({ q, valor, cambiar, noSe, necesidad }: { q: Pregunta; valor: string; cambiar: (v: string) => void; noSe?: { activo: boolean; cambiar: (v: boolean) => void }; necesidad: NecesidadTipo | "" }) {
   return (
-    <Campo etiqueta={q.texto} opcional={q.opcional} recomendado={!q.opcional && !OBLIGATORIAS.has(q.id)} porque={q.ayuda} ejemplo={q.tipo !== "opciones" ? q.ejemplo : undefined} noSe={noSe}>
+    <Campo campo={`r.${q.id}`} etiqueta={q.texto} opcional={q.opcional} recomendado={!q.opcional && !OBLIGATORIAS.has(q.id)} porque={q.ayuda} ejemplo={q.tipo !== "opciones" ? q.ejemplo : undefined} noSe={noSe}>
       {q.tipo === "opciones" ? <Chips nombre={q.texto} opciones={q.opciones!.map((o) => [o, o] as const)} valor={valor} cambiar={cambiar} />
         : q.tipo === "parrafo" ? <textarea aria-label={q.texto} rows={3} maxLength={3000} className={clase} value={valor} onChange={(x) => cambiar(x.target.value)} />
         : <input aria-label={q.texto} type={q.tipo === "fecha" ? "date" : q.tipo === "numero" ? "number" : "text"} min={q.tipo === "numero" ? 0 : undefined} maxLength={300}
@@ -611,8 +700,8 @@ function PreguntaDinamica({ q, valor, cambiar, noSe, necesidad }: { q: Pregunta;
   );
 }
 
-function Resumen({ e, cambiar, ir, centros, categorias, criterios, usuario, adjuntos, descripcionGenerada, licitacion, total, hallazgos }: {
-  e: EstadoAsistente; cambiar: (c: Partial<EstadoAsistente>) => void; ir: (p: number) => void; centros: Centro[]; categorias: CategoriaFicha[];
+function Resumen({ e, cambiar, ir, corregir, centros, categorias, criterios, usuario, adjuntos, descripcionGenerada, licitacion, total, hallazgos }: {
+  e: EstadoAsistente; cambiar: (c: Partial<EstadoAsistente>) => void; ir: (p: number) => void; corregir: (p: number, campo?: string) => void; centros: Centro[]; categorias: CategoriaFicha[];
   criterios: CriterioPrioridad[]; usuario: { nombre: string; areaNombre: string | null }; adjuntos: number; descripcionGenerada: string;
   licitacion: ReturnType<typeof evaluarLicitacion>; total: number; hallazgos: Hallazgo[];
 }) {
@@ -662,31 +751,23 @@ function Resumen({ e, cambiar, ir, centros, categorias, criterios, usuario, adju
           ))}
         </dl>
       </Bloque>
-      <Bloque titulo="Descripción estructurada del requerimiento" descripcion="La armamos solo con tus respuestas. Puedes ajustarla con tus palabras.">
+      <Bloque campos={["descripcion_editada"]} titulo="Descripción estructurada del requerimiento" descripcion="La armamos solo con tus respuestas. Puedes ajustarla con tus palabras.">
         <textarea aria-label="Descripción estructurada" rows={8} maxLength={4000} className={clase} value={e.descripcion_editada ?? descripcionGenerada} onChange={(x) => cambiar({ descripcion_editada: x.target.value })} />
         {e.descripcion_editada !== null && <GuiaTexto valor={e.descripcion_editada} campo="descripcion" necesidad={e.necesidad_tipo} compacto aplicar={(v) => cambiar({ descripcion_editada: v })} />}
         {e.descripcion_editada !== null && <button type="button" className="text-xs text-blue-700 underline" onClick={() => cambiar({ descripcion_editada: null })}>Volver a la descripción generada</button>}
       </Bloque>
-      {bloqueosDeTexto(e).length > 0 && (
+      {faltan.length > 0 && (
         <Aviso tono="error">
-          <p className="font-medium">Antes de enviar, corrige estos textos: Compras no podría entenderlos.</p>
+          <p className="font-medium">Todavía no puedes enviar: completa o aclara {faltan.length === 1 ? "1 dato" : `${faltan.length} datos`}.</p>
           <ul className="mt-1 space-y-1">
-            {bloqueosDeTexto(e).map((b) => (
-              <li key={b.clave}><button type="button" className="text-left underline" onClick={() => ir(b.paso)}>{b.nombre}</button>: {b.mensaje}</li>
-            ))}
+            {faltan.map((h, i) => <li key={i}><button type="button" className="text-left underline" onClick={() => corregir(h.paso, h.campo)}>{h.texto}</button></li>)}
           </ul>
           <p className="mt-1 text-xs">Si no conoces un dato, márcalo como «No lo sé todavía» y quedará como pendiente de confirmar.</p>
         </Aviso>
       )}
-      {(faltan.length > 0 || contradicciones.length > 0 || pendientes.length > 0) && (
+      {(contradicciones.length > 0 || pendientes.length > 0) && (
         <Bloque titulo="Información pendiente o por confirmar">
           {contradicciones.length > 0 && <ul className="space-y-1">{contradicciones.map((h, i) => <ItemHallazgo key={i} h={h} />)}</ul>}
-          {faltan.length > 0 && (
-            <div>
-              <p className="text-sm font-medium text-slate-800">Para poder enviar, completa:</p>
-              <ul className="mt-1 space-y-1">{faltan.map((h, i) => <li key={i} className="text-sm"><button type="button" className="text-left text-blue-800 hover:underline" onClick={() => ir(h.paso)}>○ {h.texto}</button></li>)}</ul>
-            </div>
-          )}
           {pendientes.length > 0 && <p className="text-sm text-slate-700"><span className="font-medium">Compras confirmará contigo:</span> {pendientes.join(" · ")}.</p>}
         </Bloque>
       )}

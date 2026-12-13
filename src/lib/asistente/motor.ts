@@ -165,6 +165,9 @@ export function apoyoRecomendado(e: EstadoAsistente): string[] {
   return [...s];
 }
 
+/** Preguntas condicionales que el asistente exige (las demás son recomendadas u opcionales). */
+export const OBLIGATORIAS = new Set(["alcance", "proveedor_actual", "fecha_vencimiento"]);
+
 /** Textos libres del asistente que se revisan (legibilidad y elementos clave). */
 export function textosDelAsistente(e: EstadoAsistente): TextoRevisado[] {
   const p = e.necesidad_tipo;
@@ -178,7 +181,7 @@ export function textosDelAsistente(e: EstadoAsistente): TextoRevisado[] {
     { campo: "referencia_monto", clave: "referencia_monto", nombre: "Referencia del monto", valor: e.referencia_monto, obligatorio: false, paso: 4 },
   ];
   if (p !== "COMPARAR_OFERTAS" && !e.pendientes.includes("ESPECIFICACIONES"))
-    out.push({ campo: "caracteristicas", clave: "caracteristicas", nombre: "Características indispensables", valor: e.caracteristicas, obligatorio: true, paso: 2 });
+    out.push({ campo: "caracteristicas", clave: "caracteristicas", nombre: "Características indispensables", valor: e.caracteristicas, obligatorio: !t(e.r.especificacion_equipo), paso: 2 });
   if (!e.pendientes.includes("CRITERIOS_ACEPTACION"))
     out.push({ campo: "criterios_aceptacion", clave: "criterios_aceptacion", nombre: "Criterios de aceptación", valor: e.criterios_aceptacion, obligatorio: true, paso: 2 });
   if (e.urgente) {
@@ -188,7 +191,7 @@ export function textosDelAsistente(e: EstadoAsistente): TextoRevisado[] {
   for (const g of preguntasCondicionales(e)) for (const q of g.preguntas) {
     if (q.tipo !== "texto" && q.tipo !== "parrafo") continue;
     if (q.id === "alcance" && e.pendientes.includes("ALCANCE")) continue;
-    out.push({ campo: q.id === "alcance" ? "alcance" : q.tipo, clave: `r.${q.id}`, nombre: q.texto.replace(/^¿|\?$/g, ""), valor: e.r[q.id] ?? "", obligatorio: !q.opcional, paso: 2 });
+    out.push({ campo: q.id === "alcance" ? "alcance" : q.tipo, clave: `r.${q.id}`, nombre: q.texto.replace(/^¿|\?$/g, ""), valor: e.r[q.id] ?? "", obligatorio: OBLIGATORIAS.has(q.id), paso: 2 });
   }
   if (e.descripcion_editada !== null)
     out.push({ campo: "descripcion", clave: "descripcion_editada", nombre: "Descripción estructurada", valor: e.descripcion_editada, obligatorio: true, paso: 7 });
@@ -198,49 +201,70 @@ export function textosDelAsistente(e: EstadoAsistente): TextoRevisado[] {
 /** Textos que impiden enviar: ilegibles, evasivos o con la guía sin completar. */
 export const bloqueosDeTexto = (e: EstadoAsistente) => textosBloqueantes(textosDelAsistente(e), e.necesidad_tipo);
 
-export type Hallazgo = { tipo: "falta" | "contradiccion" | "sugerencia" | "adjunto"; texto: string; paso: number };
+export type Hallazgo = { tipo: "falta" | "contradiccion" | "sugerencia" | "adjunto"; texto: string; paso: number; /** Campo al que se lleva al solicitante. */ campo?: string };
+
+/** Lo que impide pasar de la etapa `paso` (o enviar, si es la última). */
+export const bloqueosDelPaso = (e: EstadoAsistente, hoy: string, paso: number, fechaMinima?: string) =>
+  revisar(e, hoy, fechaMinima).filter((x) => x.tipo === "falta" && (paso >= 7 ? true : x.paso === paso));
+
+/** Primera etapa, anterior a `hasta`, que tiene datos obligatorios incompletos o poco claros. */
+export function primeraEtapaIncompleta(e: EstadoAsistente, hoy: string, hasta: number, fechaMinima?: string): number | null {
+  const faltas = revisar(e, hoy, fechaMinima).filter((x) => x.tipo === "falta" && x.paso < hasta);
+  return faltas.length ? Math.min(...faltas.map((x) => x.paso)) : null;
+}
 
 /** Revisión completa: qué falta, qué no cuadra y qué conviene agregar. */
-export function revisar(e: EstadoAsistente, hoy: string): Hallazgo[] {
+export function revisar(e: EstadoAsistente, hoy: string, fechaMinima?: string): Hallazgo[] {
   const h: Hallazgo[] = [];
   const p = e.necesidad_tipo;
-  const falta = (cond: boolean, texto: string, paso: number) => cond && h.push({ tipo: "falta", texto, paso });
-  const bloqueos = bloqueosDeTexto(e);
-  const bloqueado = new Set(bloqueos.map((b) => b.clave));
-  for (const b of bloqueos) falta(true, `${b.nombre}: ${b.mensaje}`, b.paso);
-
-  falta(!p, "Elige qué necesitas gestionar.", 1);
-  falta(t(e.titulo).length < 3 && !bloqueado.has("titulo"), "Indica en pocas palabras qué necesitas.", 2);
-  falta(t(e.problema).length < 10 && !bloqueado.has("problema"), "Cuéntanos qué problema o necesidad buscas resolver.", 2);
-  if (p === "PRODUCTO") {
-    falta(e.items.every((i) => num(i.cantidad) <= 0) && !e.pendientes.includes("CANTIDAD"), "Indica la cantidad o márcala como pendiente.", 2);
+  const falta = (cond: boolean, texto: string, paso: number, campo?: string) => cond && h.push({ tipo: "falta", texto, paso, campo });
+  // Textos que no se entienden (bloquean) o que, siendo obligatorios, son demasiado generales para cotizar
+  const bloqueado = new Set<string>();
+  for (const x of textosDelAsistente(e)) {
+    const c = evaluarTexto(x.valor, x.campo, p, x.obligatorio);
+    if (c.bloquea) falta(true, `${x.nombre}: ${c.mensaje}`, x.paso, x.clave);
+    else if (x.obligatorio && c.nivel === "general")
+      falta(true, `${x.nombre}: ${c.consejos.slice(0, 2).join(" ") || "desarrolla un poco más."}`, x.paso, x.clave);
+    else continue;
+    bloqueado.add(x.clave);
   }
-  if (p === "SERVICIO" || p === "PROYECTO") falta(!t(e.r.alcance) && !e.pendientes.includes("ALCANCE"), "Describe el alcance (qué incluye) o márcalo como pendiente.", 2);
+
+  falta(!p, "Elige qué necesitas gestionar.", 1, "necesidad");
+  falta(t(e.titulo).length < 3 && !bloqueado.has("titulo"), "Indica en pocas palabras qué necesitas.", 2, "titulo");
+  falta(t(e.problema).length < 10 && !bloqueado.has("problema"), "Cuéntanos qué problema o necesidad buscas resolver.", 2, "problema");
+  if (p === "PRODUCTO") {
+    falta(e.items.every((i) => num(i.cantidad) <= 0) && !e.pendientes.includes("CANTIDAD"), "Indica la cantidad o márcala como pendiente.", 2, "cantidad");
+  }
+  if (p === "SERVICIO" || p === "PROYECTO") falta(!t(e.r.alcance) && !e.pendientes.includes("ALCANCE"), "Describe el alcance (qué incluye) o márcalo como pendiente.", 2, "r.alcance");
   if (p === "RENOVACION") {
-    falta(!t(e.r.proveedor_actual), "Indica el proveedor actual.", 2);
-    falta(!t(e.r.fecha_vencimiento) && !e.pendientes.includes("FECHA_VENCIMIENTO"), "Indica cuándo vence el contrato actual.", 2);
+    falta(!t(e.r.proveedor_actual), "Indica el proveedor actual.", 2, "r.proveedor_actual");
+    falta(!t(e.r.fecha_vencimiento) && !e.pendientes.includes("FECHA_VENCIMIENTO"), "Indica cuándo vence el contrato actual.", 2, "r.fecha_vencimiento");
   }
   falta(t(e.caracteristicas).length < 20 && !bloqueado.has("caracteristicas") && !t(e.r.especificacion_equipo) && !e.pendientes.includes("ESPECIFICACIONES") && p !== "COMPARAR_OFERTAS",
-    "Describe las características indispensables o márcalas como \"No lo sé\".", 2);
-  falta(!t(e.ubicacion) && !e.pendientes.includes("LUGAR_ENTREGA"), "Indica la ubicación donde se requiere.", 2);
-  falta(!e.categoria_id, "Elige la categoría de compra.", 2);
-  falta(!e.tipo_compra && !e.urgente, "Confirma el tipo de compra.", 3);
-  falta(!e.fecha_requerida, "Indica para cuándo lo necesitas.", 3);
+    "Describe las características indispensables o márcalas como \"No lo sé\".", 2, "caracteristicas");
+  falta(!t(e.ubicacion) && !e.pendientes.includes("LUGAR_ENTREGA") && !bloqueado.has("ubicacion"), "Indica la ubicación donde se requiere o márcala como pendiente.", 2, "ubicacion");
+  falta(!t(e.criterios_aceptacion) && !e.pendientes.includes("CRITERIOS_ACEPTACION"), "Indica cómo sabrás que lo recibido es correcto o márcalo como pendiente.", 2, "criterios_aceptacion");
+  falta(!e.categoria_id, "Elige la categoría de compra.", 2, "categoria");
+  falta(!e.tipo_compra && !e.urgente, "Confirma el tipo de compra.", 3, "tipo");
+  falta(!e.fecha_requerida, "Indica para cuándo lo necesitas.", 3, "fecha");
+  falta(!!e.fecha_requerida && !!fechaMinima && e.fecha_requerida < fechaMinima, "La fecha requerida no es alcanzable: elige una fecha desde la más temprana posible.", 3, "fecha");
   if (e.urgente) {
-    falta(!e.criterio_prioridad_id, "Elige el criterio que justifica la urgencia.", 3);
-    falta(t(e.justificacion_urgencia).length < 30 && !bloqueado.has("justificacion_urgencia"), "Justifica la urgencia con hechos concretos (mínimo 30 caracteres).", 3);
-    falta(t(e.impacto_no_compra).length < 10 && !bloqueado.has("impacto_no_compra"), "Explica qué pasa si no llega a tiempo.", 3);
+    falta(!e.criterio_prioridad_id, "Elige el criterio que justifica la urgencia.", 3, "criterio_urgencia");
+    falta(t(e.justificacion_urgencia).length < 30 && !bloqueado.has("justificacion_urgencia"), "Justifica la urgencia con hechos concretos (mínimo 30 caracteres).", 3, "justificacion_urgencia");
+    falta(t(e.impacto_no_compra).length < 10 && !bloqueado.has("impacto_no_compra"), "Explica qué pasa si no llega a tiempo.", 3, "impacto_no_compra");
   }
-  falta(!e.planificacion_anual, "Responde si fue considerada en la planificación anual.", 4);
-  falta(!e.conocimiento_valor, "Indica si conoces el valor estimado.", 4);
-  falta(!e.disponibilidad_presupuesto, "Indica si hay disponibilidad presupuestaria confirmada.", 4);
-  falta(!e.centro_costo_id, "Elige el centro de costo o área responsable.", 4);
-  falta(!e.apoyo_compras.length, "Indica qué esperas del área de Compras.", 5);
+  falta(!e.planificacion_anual, "Responde si fue considerada en la planificación anual (puedes elegir «No estoy seguro»).", 4, "planificacion");
+  falta(!e.conocimiento_valor, "Indica si conoces el valor estimado (puedes elegir que no lo conoces).", 4, "conocimiento");
+  falta((e.conocimiento_valor === "CONOCIDO" || e.conocimiento_valor === "REFERENCIAL") && montoTotal(e) <= 0,
+    "Dices que conoces el valor: registra el monto, o elige «No conozco el costo de mercado».", 4, "monto");
+  falta(!e.disponibilidad_presupuesto, "Indica si hay disponibilidad presupuestaria (puedes elegir «Todavía no se ha evaluado»).", 4, "disponibilidad");
+  falta(!e.centro_costo_id, "Elige el centro de costo o área responsable.", 4, "centro");
+  falta(!e.parte_de_mayor, "Indica si es la necesidad completa o una parte de una necesidad mayor.", 4, "parte_de_mayor");
+  falta(!e.apoyo_compras.length, "Indica qué esperas del área de Compras.", 5, "apoyo");
 
   // Contradicciones
   const c = (cond: boolean, texto: string, paso: number) => cond && h.push({ tipo: "contradiccion", texto, paso });
   const monto = montoTotal(e);
-  c((e.conocimiento_valor === "CONOCIDO" || e.conocimiento_valor === "REFERENCIAL") && monto <= 0, "Dices que conoces el valor, pero no registraste un monto.", 4);
   c(e.planificacion_anual === "NO" && e.disponibilidad_presupuesto === "CONFIRMADA", "Indicas que no estaba planificada pero que tiene presupuesto confirmado: verifica con tu jefatura de dónde sale ese presupuesto.", 4);
   c(e.urgente && !!e.fecha_requerida && diasEntre(hoy, e.fecha_requerida) > 30, "Marcaste urgente, pero la fecha requerida es en más de 30 días. Si puede esperar, no es urgente.", 3);
   c(p === "PROYECTO" && e.tipo_compra === "RECURRENTE", "Un proyecto normalmente no es una compra recurrente.", 3);
@@ -256,10 +280,6 @@ export function revisar(e: EstadoAsistente, hoy: string): Hallazgo[] {
 
   // Sugerencias
   const s = (cond: boolean, texto: string, paso: number, tipo: Hallazgo["tipo"] = "sugerencia") => cond && h.push({ tipo, texto, paso });
-  for (const x of textosDelAsistente(e).filter((x) => ["problema", "caracteristicas", "criterios_aceptacion", "alcance", "justificacion_urgencia"].includes(x.campo))) {
-    const c = evaluarTexto(x.valor, x.campo, p, x.obligatorio);
-    if (c.nivel === "general" && c.consejos[0]) s(true, `${x.nombre}: ${c.consejos[0]}`, x.paso);
-  }
   s(!t(e.usuarios) && ["PRODUCTO", "SERVICIO"].includes(p), "Indica quién utilizará el producto o servicio.", 2);
   const lic = evaluarLicitacion(e);
   s(lic.valor >= UMBRAL_LICITACION * 0.9 && lic.valor < UMBRAL_LICITACION,

@@ -220,3 +220,17 @@ export const MENSAJES_PRESUPUESTO = {
 
 export const EMPRESA = "Grupo Consenso";
 export const UMBRAL_LICITACION = 50000;
+
+/** Criterios de aceptación frecuentes: el solicitante los elige con un clic y puede editarlos. */
+export const CRITERIOS_RAPIDOS: Record<NecesidadTipo, string[]> = {
+  PRODUCTO: ["Productos nuevos, en empaque original sellado", "Cantidad completa según lo solicitado", "Funcionando y con la configuración solicitada", "Con factura y certificado de garantía", "Revisión y conformidad del área solicitante"],
+  SERVICIO: ["Servicio ejecutado según el alcance acordado", "Informe técnico firmado por el proveedor", "Acta de conformidad firmada por el área", "Sin daños ni pendientes en las instalaciones", "Con factura"],
+  RENOVACION: ["Cumplimiento de los niveles de servicio del contrato", "Informe mensual de actividades", "Acta de conformidad firmada por el área", "Con factura"],
+  ESTUDIO_MERCADO: ["Informe con al menos 3 proveedores y precios referenciales", "Precios con fecha, plazo de entrega y condiciones comerciales"],
+  COMPARAR_OFERTAS: ["Cuadro comparativo con precio, plazo y garantía", "Recomendación justificada de la mejor oferta"],
+  PROYECTO: ["Entregables aprobados por el responsable del proyecto", "Acta de entrega-recepción por etapa", "Pruebas de funcionamiento satisfactorias", "Con factura y garantía"],
+  OTRO: ["Revisión y conformidad del área solicitante", "Con factura", "Cantidad completa según lo solicitado"],
+};
+
+/** Unidades de medida sugeridas para los ítems. */
+export const UNIDADES = ["UND", "CAJA", "PAQUETE", "RESMA", "JUEGO", "KIT", "GALÓN", "LITRO", "KG", "METRO", "M2", "SERV", "MES"];

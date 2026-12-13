@@ -67,7 +67,11 @@ describe("recomendaciones y revisión", () => {
     const textos = revisar(e({ necesidad_tipo: "PRODUCTO", planificacion_anual: "NO", disponibilidad_presupuesto: "CONFIRMADA", conocimiento_valor: "CONOCIDO" }), HOY)
       .filter((h) => h.tipo === "contradiccion").map((h) => h.texto).join(" ");
     expect(textos).toMatch(/no estaba planificada/);
-    expect(textos).toMatch(/no registraste un monto/);
+  });
+  it("conocer el valor sin registrar monto ya no es solo un aviso: impide continuar", () => {
+    const f = revisar(e({ necesidad_tipo: "PRODUCTO", conocimiento_valor: "CONOCIDO" }), HOY).find((h) => h.campo === "monto");
+    expect(f?.tipo).toBe("falta");
+    expect(f?.paso).toBe(4);
   });
   it("detecta información faltante y avisa el contrato vencido", () => {
     const h = revisar(e({ necesidad_tipo: "RENOVACION", r: { fecha_vencimiento: "2026-11-30" } }), HOY);

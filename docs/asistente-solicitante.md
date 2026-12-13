@@ -119,11 +119,20 @@ En pantalla, bajo cada campo de texto: botón «Escribir con una guía» (frases
 
 Dónde se aplica: asistente (todas las etapas, preguntas condicionales y descripción editada del resumen) y formulario clásico. El envío se bloquea en pantalla y también en el servidor (`enviarAsistente`, `guardarSolicitud` y `enviarSolicitud`). Los borradores siempre se pueden guardar.
 
+## 6 ter. No avanzar con obligatorios incompletos o poco claros (13/12/2026)
+
+- **Por etapa:** «Siguiente» no avanza si falta un dato obligatorio de la etapa o si un texto obligatorio no se entiende o es muy general. Se muestra la lista de lo que falta, se marca en rojo cada campo y se lleva el cursor al primero. El avance se guarda igual como borrador.
+- **Saltos hacia adelante** desde la barra de etapas: se detienen en la primera etapa incompleta. Volver atrás siempre está permitido.
+- **Siguen siendo respuestas válidas:** «No lo sé todavía» (cantidad, especificaciones, alcance, lugar, criterios y vencimiento), «No conozco el costo de mercado», «No estoy seguro» en la planificación y «Todavía no se ha evaluado» en la disponibilidad. No tener presupuesto ni conocer el costo nunca bloquea.
+- **Obligatorios por etapa:** 1) qué necesitas. 2) título, problema, cantidad, alcance o proveedor y vencimiento según el caso, características, ubicación, criterios de aceptación y categoría. 3) tipo, fecha alcanzable y, si es urgente, criterio, hechos e impacto. 4) las preguntas A, B y C, el monto si dijo que lo conoce, el centro de costo y si es la necesidad completa. 5) qué espera de Compras.
+- **Ayudas para avanzar rápido:** criterios de aceptación con un clic según el tipo de necesidad, lista de unidades, ubicaciones usadas antes por el solicitante, guía para escribir, fecha más temprana con un clic, categoría y centro de costo sugeridos, y un contador de lo que falta en el panel del asistente.
+- **Servidor:** `enviarAsistente` aplica la misma revisión (`revisar`) antes de enviar.
+
 ## 7. Pruebas
 
 - Base de datos (pgTAP): 303 de 303 (28 nuevas).
-- Motor y calidad de textos (Vitest): 61 de 61 (`npm test`).
-- Navegador (Playwright, local): 38 de 38 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 16 de 16 de calidad de textos.
+- Motor, calidad de textos y bloqueo por etapa (Vitest): 70 de 70 (`npm test`).
+- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 22 de 22 de calidad de textos y bloqueo por etapa (los 13 escenarios suman ahora 40 verificaciones).
 - `npm run lint` y `npm run build` sin errores.
 
 ## 8. Pendientes
