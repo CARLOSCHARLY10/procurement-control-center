@@ -5,6 +5,7 @@
  * datos: lo que falta se marca como "Pendiente de confirmar".
  */
 import { EJEMPLOS, NOMBRE_APOYO, NOMBRE_NECESIDAD, PREGUNTAS_POR_NECESIDAD, TEMAS, UMBRAL_LICITACION, type NecesidadTipo, type Pregunta, type Tema } from "./catalogo";
+import { evaluarTexto, textosBloqueantes, type TextoRevisado } from "./calidad";
 
 export type Item = { descripcion: string; cantidad: string; unidad: string; precio: string };
 
@@ -164,6 +165,39 @@ export function apoyoRecomendado(e: EstadoAsistente): string[] {
   return [...s];
 }
 
+/** Textos libres del asistente que se revisan (legibilidad y elementos clave). */
+export function textosDelAsistente(e: EstadoAsistente): TextoRevisado[] {
+  const p = e.necesidad_tipo;
+  const out: TextoRevisado[] = [
+    { campo: "titulo", clave: "titulo", nombre: "Qué necesitas", valor: e.titulo, obligatorio: true, paso: 2 },
+    { campo: "problema", clave: "problema", nombre: "Problema o necesidad", valor: e.problema, obligatorio: true, paso: 2 },
+    { campo: "uso", clave: "uso", nombre: "Para qué se utilizará", valor: e.uso, obligatorio: false, paso: 2 },
+    { campo: "usuarios", clave: "usuarios", nombre: "Quién lo utilizará", valor: e.usuarios, obligatorio: false, paso: 2 },
+    { campo: "ubicacion", clave: "ubicacion", nombre: "Ubicación", valor: e.pendientes.includes("LUGAR_ENTREGA") ? "" : e.ubicacion, obligatorio: true, paso: 2 },
+    { campo: "texto", clave: "proveedor_conocido", nombre: "Proveedor conocido", valor: e.proveedor_conocido, obligatorio: false, paso: 2 },
+    { campo: "referencia_monto", clave: "referencia_monto", nombre: "Referencia del monto", valor: e.referencia_monto, obligatorio: false, paso: 4 },
+  ];
+  if (p !== "COMPARAR_OFERTAS" && !e.pendientes.includes("ESPECIFICACIONES"))
+    out.push({ campo: "caracteristicas", clave: "caracteristicas", nombre: "Características indispensables", valor: e.caracteristicas, obligatorio: true, paso: 2 });
+  if (!e.pendientes.includes("CRITERIOS_ACEPTACION"))
+    out.push({ campo: "criterios_aceptacion", clave: "criterios_aceptacion", nombre: "Criterios de aceptación", valor: e.criterios_aceptacion, obligatorio: true, paso: 2 });
+  if (e.urgente) {
+    out.push({ campo: "justificacion_urgencia", clave: "justificacion_urgencia", nombre: "Justificación de la urgencia", valor: e.justificacion_urgencia, obligatorio: true, paso: 3 });
+    out.push({ campo: "impacto_no_compra", clave: "impacto_no_compra", nombre: "Impacto de no comprar", valor: e.impacto_no_compra, obligatorio: true, paso: 3 });
+  }
+  for (const g of preguntasCondicionales(e)) for (const q of g.preguntas) {
+    if (q.tipo !== "texto" && q.tipo !== "parrafo") continue;
+    if (q.id === "alcance" && e.pendientes.includes("ALCANCE")) continue;
+    out.push({ campo: q.id === "alcance" ? "alcance" : q.tipo, clave: `r.${q.id}`, nombre: q.texto.replace(/^¿|\?$/g, ""), valor: e.r[q.id] ?? "", obligatorio: !q.opcional, paso: 2 });
+  }
+  if (e.descripcion_editada !== null)
+    out.push({ campo: "descripcion", clave: "descripcion_editada", nombre: "Descripción estructurada", valor: e.descripcion_editada, obligatorio: true, paso: 7 });
+  return out;
+}
+
+/** Textos que impiden enviar: ilegibles, evasivos o con la guía sin completar. */
+export const bloqueosDeTexto = (e: EstadoAsistente) => textosBloqueantes(textosDelAsistente(e), e.necesidad_tipo);
+
 export type Hallazgo = { tipo: "falta" | "contradiccion" | "sugerencia" | "adjunto"; texto: string; paso: number };
 
 /** Revisión completa: qué falta, qué no cuadra y qué conviene agregar. */
@@ -171,10 +205,13 @@ export function revisar(e: EstadoAsistente, hoy: string): Hallazgo[] {
   const h: Hallazgo[] = [];
   const p = e.necesidad_tipo;
   const falta = (cond: boolean, texto: string, paso: number) => cond && h.push({ tipo: "falta", texto, paso });
+  const bloqueos = bloqueosDeTexto(e);
+  const bloqueado = new Set(bloqueos.map((b) => b.clave));
+  for (const b of bloqueos) falta(true, `${b.nombre}: ${b.mensaje}`, b.paso);
 
   falta(!p, "Elige qué necesitas gestionar.", 1);
-  falta(t(e.titulo).length < 3, "Indica en pocas palabras qué necesitas.", 2);
-  falta(t(e.problema).length < 10, "Cuéntanos qué problema o necesidad buscas resolver.", 2);
+  falta(t(e.titulo).length < 3 && !bloqueado.has("titulo"), "Indica en pocas palabras qué necesitas.", 2);
+  falta(t(e.problema).length < 10 && !bloqueado.has("problema"), "Cuéntanos qué problema o necesidad buscas resolver.", 2);
   if (p === "PRODUCTO") {
     falta(e.items.every((i) => num(i.cantidad) <= 0) && !e.pendientes.includes("CANTIDAD"), "Indica la cantidad o márcala como pendiente.", 2);
   }
@@ -183,7 +220,7 @@ export function revisar(e: EstadoAsistente, hoy: string): Hallazgo[] {
     falta(!t(e.r.proveedor_actual), "Indica el proveedor actual.", 2);
     falta(!t(e.r.fecha_vencimiento) && !e.pendientes.includes("FECHA_VENCIMIENTO"), "Indica cuándo vence el contrato actual.", 2);
   }
-  falta(t(e.caracteristicas).length < 20 && !t(e.r.especificacion_equipo) && !e.pendientes.includes("ESPECIFICACIONES") && p !== "COMPARAR_OFERTAS",
+  falta(t(e.caracteristicas).length < 20 && !bloqueado.has("caracteristicas") && !t(e.r.especificacion_equipo) && !e.pendientes.includes("ESPECIFICACIONES") && p !== "COMPARAR_OFERTAS",
     "Describe las características indispensables o márcalas como \"No lo sé\".", 2);
   falta(!t(e.ubicacion) && !e.pendientes.includes("LUGAR_ENTREGA"), "Indica la ubicación donde se requiere.", 2);
   falta(!e.categoria_id, "Elige la categoría de compra.", 2);
@@ -191,8 +228,8 @@ export function revisar(e: EstadoAsistente, hoy: string): Hallazgo[] {
   falta(!e.fecha_requerida, "Indica para cuándo lo necesitas.", 3);
   if (e.urgente) {
     falta(!e.criterio_prioridad_id, "Elige el criterio que justifica la urgencia.", 3);
-    falta(t(e.justificacion_urgencia).length < 30, "Justifica la urgencia con hechos concretos (mínimo 30 caracteres).", 3);
-    falta(t(e.impacto_no_compra).length < 10, "Explica qué pasa si no llega a tiempo.", 3);
+    falta(t(e.justificacion_urgencia).length < 30 && !bloqueado.has("justificacion_urgencia"), "Justifica la urgencia con hechos concretos (mínimo 30 caracteres).", 3);
+    falta(t(e.impacto_no_compra).length < 10 && !bloqueado.has("impacto_no_compra"), "Explica qué pasa si no llega a tiempo.", 3);
   }
   falta(!e.planificacion_anual, "Responde si fue considerada en la planificación anual.", 4);
   falta(!e.conocimiento_valor, "Indica si conoces el valor estimado.", 4);
@@ -219,7 +256,10 @@ export function revisar(e: EstadoAsistente, hoy: string): Hallazgo[] {
 
   // Sugerencias
   const s = (cond: boolean, texto: string, paso: number, tipo: Hallazgo["tipo"] = "sugerencia") => cond && h.push({ tipo, texto, paso });
-  s(t(e.problema).length >= 10 && t(e.problema).length < 60, "Agrega un poco más de contexto: para qué se usará, quién lo usará y qué pasa hoy.", 2);
+  for (const x of textosDelAsistente(e).filter((x) => ["problema", "caracteristicas", "criterios_aceptacion", "alcance", "justificacion_urgencia"].includes(x.campo))) {
+    const c = evaluarTexto(x.valor, x.campo, p, x.obligatorio);
+    if (c.nivel === "general" && c.consejos[0]) s(true, `${x.nombre}: ${c.consejos[0]}`, x.paso);
+  }
   s(!t(e.usuarios) && ["PRODUCTO", "SERVICIO"].includes(p), "Indica quién utilizará el producto o servicio.", 2);
   const lic = evaluarLicitacion(e);
   s(lic.valor >= UMBRAL_LICITACION * 0.9 && lic.valor < UMBRAL_LICITACION,

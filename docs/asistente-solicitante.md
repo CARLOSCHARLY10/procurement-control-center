@@ -100,11 +100,30 @@ Al ejecutarla en el SQL Editor, Supabase muestra el aviso de "destructive operat
 | `src/components/MarcaLicitacion.tsx` | Marcas de licitación / fraccionamiento / valor por determinar en bandejas |
 | `supabase/tests/fase8_asistente.test.sql` | 28 pruebas de base de datos |
 
+## 6 bis. Calidad de los textos libres (13/12/2026)
+
+Objetivo: guiar al solicitante para que no escriba texto que Compras no pueda entender, sin bloquear a quien escribe con sus palabras.
+Todo es determinista (`src/lib/asistente/calidad.ts`); no hay IA ni se inventan datos.
+
+| Nivel | Cuándo | ¿Bloquea el envío? |
+|---|---|---|
+| No se entiende | Texto al azar: secuencias de teclado (asdf, qwe), letras repetidas (jjjj), palabras sin vocales o con 5+ consonantes seguidas, la misma palabra repetida, solo números o símbolos. Se excluyen siglas (SSD, UPS) y códigos con números (RTX4090). | Sí |
+| Respuesta sin información | «nada», «x», «N/A», «lo de siempre», «varios», «compra», «ver adjunto», etc. | Sí (si no sabe el dato, debe marcar «No lo sé todavía») |
+| Guía sin completar | Quedan textos [entre corchetes] de la guía. | Sí |
+| Muy general / Aceptable | Faltan elementos clave o el texto es muy corto. | No: solo consejos |
+| Clara | Tiene la longitud mínima y los elementos clave. | No |
+
+Elementos clave por campo: **problema** (situación actual + para qué/impacto), **características** (producto: medidas o números + garantía; servicio: frecuencia u horario + qué incluye o entrega), **criterios de aceptación** (qué se revisa + que sea medible), **justificación de urgencia** (cuándo ocurrió + hecho concreto), **impacto de no comprar** (consecuencia concreta), **alcance** (actividades + dónde o cuánto), **título** (no solo palabras genéricas como «compra» o «servicio»). También avisa de términos vagos («cosas», «varios», «etc.») y de texto todo en mayúsculas.
+
+En pantalla, bajo cada campo de texto: botón «Escribir con una guía» (frases con [espacios] para completar según el tipo de necesidad), barra de claridad, consejos y «Redacción ordenada», que solo corrige espacios, mayúsculas, puntuación y abreviaturas de chat (xq, q, tb) y se aplica únicamente si el solicitante pulsa «Usar esta redacción». Los campos cortos (ubicación, usuarios, proveedor) solo avisan si el texto no se entiende.
+
+Dónde se aplica: asistente (todas las etapas, preguntas condicionales y descripción editada del resumen) y formulario clásico. El envío se bloquea en pantalla y también en el servidor (`enviarAsistente`, `guardarSolicitud` y `enviarSolicitud`). Los borradores siempre se pueden guardar.
+
 ## 7. Pruebas
 
 - Base de datos (pgTAP): 303 de 303 (28 nuevas).
-- Motor (Vitest): 18 de 18 (`npm test`).
-- Navegador (Playwright, local): 38 de 38 verificaciones de los 13 escenarios + 9 de 9 de permisos por API.
+- Motor y calidad de textos (Vitest): 61 de 61 (`npm test`).
+- Navegador (Playwright, local): 38 de 38 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 16 de 16 de calidad de textos.
 - `npm run lint` y `npm run build` sin errores.
 
 ## 8. Pendientes
@@ -115,4 +134,5 @@ Al ejecutarla en el SQL Editor, Supabase muestra el aviso de "destructive operat
 - Integración con un modelo de IA autorizado (opcional), detrás de la misma confirmación del solicitante.
 - Configurar el umbral de licitación desde pantalla (hoy está en `app.umbral_licitacion()`).
 - Validar el alcance de la regla de fraccionamiento (90 días, misma área y categoría) con la Jefatura.
+- Calidad de textos: el diccionario de respuestas evasivas y los elementos clave se ajustan en `src/lib/asistente/calidad.ts`; convendría revisarlos con Compras tras las primeras semanas de uso.
 - Empresa del grupo: la plataforma aún no maneja varias empresas; el resumen muestra "Grupo Consenso".

@@ -7,6 +7,7 @@ import { crearClienteServidor } from "@/lib/supabase/server";
 import { mensajeError, type EstadoFormulario } from "@/lib/formulario";
 import { hoyEcuador } from "@/lib/solicitudes";
 import { CAMPOS_FICHA } from "@/lib/ficha";
+import { errorDeTextos, textosFormulario } from "@/lib/asistente/calidad";
 
 const esquemaLinea = z.object({
   descripcion: z.string().trim().min(2, "Describa cada línea").max(500),
@@ -86,6 +87,12 @@ export async function guardarSolicitud(_: EstadoFormulario, formData: FormData):
   if (errorLineas) return { mensaje: mensajeError(errorLineas) };
 
   if (enviar === "1") {
+    // No se envían textos ilegibles, evasivos o con la guía sin completar (el borrador sí queda guardado)
+    const textos = errorDeTextos(textosFormulario(cabecera));
+    if (textos) {
+      revalidatePath("/solicitudes");
+      redirect(`/solicitudes/${solicitudId}?aviso=${encodeURIComponent(textos)}`);
+    }
     const { error } = await supabase.rpc("solicitud_enviar", { p_id: solicitudId });
     if (error) {
       revalidatePath("/solicitudes");
@@ -103,6 +110,13 @@ export async function enviarSolicitud(_: EstadoFormulario, formData: FormData): 
   const sid = id.safeParse(formData.get("id"));
   if (!sid.success) return { mensaje: "Solicitud no válida." };
   const supabase = await crearClienteServidor();
+  const { data: actual } = await supabase.from("solicitudes")
+    .select("titulo, descripcion, especificaciones, alcance, criterios_aceptacion, justificacion_urgencia, impacto_no_compra, necesidad_tipo, origen")
+    .eq("id", sid.data).maybeSingle();
+  if (actual) {
+    const textos = errorDeTextos(textosFormulario(actual), actual.origen === "ASISTENTE" ? (actual.necesidad_tipo ?? "") : "");
+    if (textos) return { mensaje: textos };
+  }
   const { data, error } = await supabase.rpc("solicitud_enviar", { p_id: sid.data });
   if (error) return { mensaje: mensajeError(error) };
   revalidatePath(`/solicitudes/${sid.data}`);
