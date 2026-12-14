@@ -21,6 +21,9 @@ export function FormularioLogin({ next }: { next?: string }) {
       <p className="text-center text-sm">
         <Link href="/recuperar" className="text-blue-700 hover:underline">¿Olvidó su contraseña?</Link>
       </p>
+      <p className="border-t border-slate-200 pt-4 text-center text-sm text-slate-600">
+        ¿Necesita pedir una compra y no tiene usuario? <Link href="/registro" className="font-medium text-blue-700 hover:underline">Crear cuenta</Link>
+      </p>
     </form>
   );
 }
