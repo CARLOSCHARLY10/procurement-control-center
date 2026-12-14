@@ -7,7 +7,7 @@ import {
 } from "@/lib/asistente/catalogo";
 import {
   apoyoRecomendado, bloqueosDelPaso, componerImpacto, componerJustificacion, estadoInicial, nombreAprobacionUrgencia, OBLIGATORIAS, primeraEtapaIncompleta, evaluarLicitacion, generarDescripcion, generarEspecificaciones, montoTotal, necesidadSugerida, normalizar,
-  pendientesDeConfirmar, preguntasCondicionales, recomendarEstudio, revisar, temasDetectados, tipoRecomendado, type EstadoAsistente, type Hallazgo,
+  pendientesDeConfirmar, preguntasCondicionales, CON_ITEMS, CON_VOLUMEN, VOLUMEN_OBLIGATORIO, textoCantidad, recomendarEstudio, revisar, temasDetectados, tipoRecomendado, type EstadoAsistente, type Hallazgo,
 } from "@/lib/asistente/motor";
 import { diasCompra, fechaLegible, sumarDiasHabiles, type CategoriaFicha, type CriterioPrioridad, type Plazo } from "@/lib/plazos";
 import { dinero } from "@/lib/solicitudes";
@@ -17,7 +17,8 @@ import { AdjuntosAsistente } from "./AdjuntosAsistente";
 import { GuiaTexto } from "./GuiaTexto";
 import { CAMPOS_CON_NO_SE } from "@/lib/asistente/calidad";
 import { fichasDe, fijarAtributo, valorAtributo, type FichaTema } from "@/lib/asistente/conocimiento";
-import { fechasRapidas, MESES_FRECUENTES, PARTIDAS, REFERENCIAS_MONTO, sugerirAfectados, sugerirCantidad, sugerirDescripcionItem, sugerirDetalleUrgencia, sugerirPregunta, sugerirProveedor, sugerirReporto, sugerirTitulo, sugerirUbicacion, sugerirUnidad, sugerirUso, sugerirUsuarios, sumarDias, type ContextoAutocompletar } from "@/lib/asistente/autocompletar";
+import { componerMotivo, IMPACTOS, MOTIVOS, requisitosMinimos, situacionesElegidas } from "@/lib/asistente/especialista";
+import { fechasRapidas, MESES_FRECUENTES, PARTIDAS, REFERENCIAS_MONTO, sugerirAfectados, sugerirCantidad, sugerirDescripcionItem, sugerirDetalleUrgencia, sugerirMedida, sugerirPregunta, sugerirProveedor, sugerirReporto, sugerirTitulo, sugerirUbicacion, sugerirUnidad, sugerirUso, sugerirUsuarios, sumarDias, type ContextoAutocompletar } from "@/lib/asistente/autocompletar";
 import { CorreosInformar } from "./CorreosInformar";
 import { informeSolicitud } from "@/lib/asistente/correo";
 
@@ -122,6 +123,37 @@ function EspecificacionesTema({ fichas, nombres, valor, cambiar }: { fichas: Fic
         </div>
       ))}
     </div>
+  );
+}
+
+/** Requisitos mínimos armados con las respuestas, como los ordenaría un especialista de Compras. */
+function RequisitosMinimos({ e, titulo = "Requisitos mínimos de tu requerimiento" }: { e: EstadoAsistente; titulo?: string }) {
+  const { secciones, recomendaciones, completos } = requisitosMinimos(e);
+  return (
+    <section className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 shadow-sm" aria-label="Requisitos mínimos" data-requisitos>
+      <div>
+        <h2 className="font-semibold text-slate-900">🧾 {titulo}</h2>
+        <p className="text-xs text-slate-600">Así lo ordenaría un especialista de Compras, solo con tus respuestas ({completos} de {secciones.length} secciones completas). Revísalo: tú confirmas todo.</p>
+      </div>
+      <dl className="space-y-2 text-sm">
+        {secciones.map((x) => (
+          <div key={x.titulo}>
+            <dt className="font-medium text-slate-800">{x.valor ? "✓" : "○"} {x.titulo}</dt>
+            <dd className="pl-5 text-slate-700">
+              {!x.valor ? <span className="rounded bg-amber-100 px-1.5 text-xs font-medium text-amber-900">Pendiente de confirmar</span>
+                : x.lista && x.lista.length > 1 ? <ul className="list-disc pl-4">{x.lista.map((l) => <li key={l}>{l}</li>)}</ul>
+                : x.valor}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {recomendaciones.length > 0 && (
+        <div className="rounded-lg border border-blue-200 bg-white p-3 text-sm" data-recomendaciones>
+          <p className="font-medium text-blue-900">💡 Para que la necesidad quede clara, un especialista también definiría:</p>
+          <ul className="mt-1 list-disc pl-5 text-slate-700">{recomendaciones.map((r) => <li key={r}>{r}</li>)}</ul>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -230,6 +262,12 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
   const cambiar = (c: Partial<EstadoAsistente>) => setE((x) => conTipo({ ...x, ...c }));
   const resp = (id: string, v: string) => setE((x) => conTipo({ ...x, r: { ...x.r, [id]: v } }));
   const pend = (k: string, activo: boolean) => setE((x) => ({ ...x, pendientes: activo ? [...new Set([...x.pendientes, k])] : x.pendientes.filter((p) => p !== k) }));
+  /** Motivo de la compra: arma el texto del problema mientras el solicitante no lo haya escrito a mano. */
+  const mot = (cambios: Record<string, string>) => setE((x) => {
+    const y = { ...x, r: { ...x.r, ...cambios } };
+    const p0 = componerMotivo(x);
+    return conTipo({ ...y, problema: !x.problema.trim() || x.problema === p0 ? componerMotivo(y) : x.problema });
+  });
   /** Respuestas de la urgencia: arman los textos mientras el solicitante no los haya escrito a mano. */
   const urg = (id: string, v: string) => setE((x) => {
     const y = { ...x, r: { ...x.r, [id]: v } };
@@ -452,9 +490,34 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                   <GuiaTexto valor={e.titulo} campo="titulo" necesidad={e.necesidad_tipo} aplicar={(v) => cambiar({ titulo: v })} />
                 </Campo>
                 <Campo campo="problema" etiqueta="¿Qué problema o necesidad buscas resolver?" porque="Ayuda a Compras a proponer alternativas, incluso mejores que la que imaginas.">
+                  <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3" data-motivo>
+                    <p className="text-xs font-medium text-slate-700">Te ayudo a explicarlo como un especialista. ¿Por qué lo necesitas?</p>
+                    <Chips nombre="Motivo de la compra" opciones={MOTIVOS.map((m) => [m.k, m.etiqueta] as const)} valor={e.r.motivo ?? ""}
+                      cambiar={(v) => mot({ motivo: v, motivo_situacion: v === e.r.motivo ? e.r.motivo_situacion ?? "" : "" })} />
+                    {e.r.motivo && (() => {
+                      const m = MOTIVOS.find((x) => x.k === e.r.motivo)!;
+                      const elegidas = situacionesElegidas(e);
+                      return (
+                        <>
+                          <p className="text-xs font-medium text-slate-700">¿Qué está pasando? (puedes elegir varias)</p>
+                          <div className="flex flex-wrap gap-1.5 text-xs" role="group" aria-label="Qué está pasando">
+                            {m.situaciones.map((o) => {
+                              const activo = elegidas.includes(o);
+                              return (
+                                <button key={o} type="button" aria-pressed={activo} onClick={() => mot({ motivo_situacion: (activo ? elegidas.filter((z) => z !== o) : [...elegidas, o]).join("|") })}
+                                  className={`rounded-full border px-2 py-0.5 ${activo ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 bg-white text-slate-700 hover:border-blue-400"}`}>{o}</button>
+                              );
+                            })}
+                          </div>
+                          <p className="text-xs font-medium text-slate-700">¿Qué pasa si no se compra?</p>
+                          <Chips nombre="Qué pasa si no se compra" opciones={IMPACTOS.map((o) => [o, o] as const)} valor={e.r.motivo_impacto ?? ""} cambiar={(v) => mot({ motivo_impacto: v })} />
+                        </>
+                      );
+                    })()}
+                  </div>
                   <textarea aria-label="Problema o necesidad" rows={3} maxLength={2000} className={clase} value={e.problema} onChange={(x) => cambiar({ problema: x.target.value })}
                     placeholder="Ej.: los equipos actuales tienen más de 6 años y se bloquean al usar el sistema de pedidos." />
-                  <Rapidas etiqueta="Agrega con un clic:" opciones={MULETILLAS.problema} ocultar={e.problema} elegir={(v) => cambiar({ problema: agregarOracion(e.problema, v) })} />
+                  {!e.r.motivo && <Rapidas etiqueta="Agrega con un clic:" opciones={MULETILLAS.problema} ocultar={e.problema} elegir={(v) => cambiar({ problema: agregarOracion(e.problema, v) })} />}
                   <GuiaTexto valor={e.problema} campo="problema" necesidad={e.necesidad_tipo} aplicar={(v) => cambiar({ problema: v })} />
                 </Campo>
                 <details className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
@@ -476,8 +539,19 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                     </Campo>
                   )}
                 </div>
-                {e.necesidad_tipo === "PRODUCTO" && (
-                  <Campo campo="cantidad" etiqueta="¿Qué cantidad necesitas?" porque="Con la cantidad, Compras pide precios por volumen.">
+                {CON_VOLUMEN.has(e.necesidad_tipo) && (
+                  <Campo campo="volumen" etiqueta="¿Qué cantidad o volumen se necesita?" opcional={!VOLUMEN_OBLIGATORIO.has(e.necesidad_tipo)}
+                    porque="Sin la cantidad (equipos, personas, m², visitas…) los proveedores no pueden cotizar lo mismo.">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input aria-label="Cantidad del servicio" type="number" min="0" step="any" placeholder="Cant." className={`${clase} max-w-28`} value={e.r.volumen_cantidad ?? ""} onChange={(x) => resp("volumen_cantidad", x.target.value)} />
+                      <input aria-label="Medida del servicio" maxLength={40} placeholder="equipos, personas, m²…" className={`${clase} max-w-56`} value={e.r.volumen_unidad ?? ""} onChange={(x) => resp("volumen_unidad", x.target.value)} />
+                    </div>
+                    <Rapidas etiqueta="Cantidad rápida:" opciones={sugerirCantidad(e)} elegir={(v) => resp("volumen_cantidad", v)} />
+                    <Rapidas etiqueta="Se mide en:" opciones={sugerirMedida(e)} ocultar={e.r.volumen_unidad ?? ""} elegir={(v) => resp("volumen_unidad", v)} />
+                  </Campo>
+                )}
+                {CON_ITEMS.has(e.necesidad_tipo) && (
+                  <Campo campo="cantidad" etiqueta={e.necesidad_tipo === "ESTUDIO_MERCADO" ? "¿Cuántas unidades quieres cotizar?" : "¿Qué cantidad necesitas?"} porque="Con la cantidad, Compras pide precios por volumen.">
                     <div className="space-y-2">
                       {e.items.map((it, i) => (
                         <div key={i} className="grid grid-cols-6 gap-2">
@@ -576,6 +650,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                   )}
                 </Campo>
               </Bloque>
+              <RequisitosMinimos e={e} />
             </>
           )}
 
@@ -695,7 +770,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                 {(e.conocimiento_valor === "CONOCIDO" || e.conocimiento_valor === "REFERENCIAL") && (
                   <div className="space-y-4 rounded-lg border border-slate-200 p-4">
                     <p className="text-xs text-slate-600">Moneda: <strong>USD</strong> (la plataforma registra los montos en dólares).</p>
-                    {e.necesidad_tipo === "PRODUCTO" ? (
+                    {CON_ITEMS.has(e.necesidad_tipo) ? (
                       <div className="space-y-2">
                         {e.items.map((it, i) => (
                           <div key={i} className="grid grid-cols-6 items-center gap-2 text-sm">
@@ -901,9 +976,7 @@ function Resumen({ e, cambiar, ir, corregir, centros, categorias, criterios, usu
   const centro = centros.find((c) => c.id === e.centro_costo_id);
   const pendientes = pendientesDeConfirmar(e, adjuntos);
   const especificaciones = generarEspecificaciones(e);
-  const cantidad = e.necesidad_tipo === "PRODUCTO"
-    ? e.pendientes.includes("CANTIDAD") ? null : e.items.map((i) => `${i.cantidad} ${i.unidad} · ${i.descripcion || e.titulo}`).join("; ")
-    : [e.r.alcance, e.r.duracion && `Duración: ${e.r.duracion}`, e.r.vigencia && `Renovación por: ${e.r.vigencia}`].filter(Boolean).join(" · ") || null;
+  const cantidad = [textoCantidad(e), !CON_ITEMS.has(e.necesidad_tipo) && e.r.alcance, e.r.duracion && `Duración: ${e.r.duracion}`, e.r.vigencia && `Renovación por: ${e.r.vigencia}`].filter(Boolean).join(" · ") || null;
   const filas: [string, ReactNode, number][] = [
     ["Empresa", EMPRESA, 0],
     ["Área solicitante", centro?.nombre ?? usuario.areaNombre ?? P, 4],
@@ -943,6 +1016,7 @@ function Resumen({ e, cambiar, ir, corregir, centros, categorias, criterios, usu
           ))}
         </dl>
       </Bloque>
+      <RequisitosMinimos e={e} titulo="Requisitos mínimos (así lo recibirá Compras)" />
       <Bloque campos={["descripcion_editada"]} titulo="Descripción estructurada del requerimiento" descripcion="La armamos solo con tus respuestas. Puedes ajustarla con tus palabras.">
         <textarea aria-label="Descripción estructurada" rows={8} maxLength={4000} className={clase} value={e.descripcion_editada ?? descripcionGenerada} onChange={(x) => cambiar({ descripcion_editada: x.target.value })} />
         {e.descripcion_editada !== null && <GuiaTexto valor={e.descripcion_editada} campo="descripcion" necesidad={e.necesidad_tipo} compacto aplicar={(v) => cambiar({ descripcion_editada: v })} />}

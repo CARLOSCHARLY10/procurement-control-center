@@ -108,10 +108,33 @@ export function necesidadSugerida(o: Record<string, string>): { tipo: NecesidadT
   return null;
 }
 
+/** Necesidades que se piden como lista de ítems con cantidad (producto, cotización de precios, otro). */
+export const CON_ITEMS = new Set<string>(["PRODUCTO", "ESTUDIO_MERCADO", "OTRO"]);
+/** Necesidades de servicio: se pide la cantidad o volumen (equipos, personas, m²…). */
+export const CON_VOLUMEN = new Set<string>(["SERVICIO", "RENOVACION", "PROYECTO"]);
+/** Donde el volumen es obligatorio (en un proyecto puede definirse en el alcance). */
+export const VOLUMEN_OBLIGATORIO = new Set<string>(["SERVICIO", "RENOVACION"]);
+
+const itemsConCantidad = (e: EstadoAsistente) => e.items.filter((i) => t(i.descripcion) || num(i.cantidad) > 0);
+const totalItems = (e: EstadoAsistente) => round(e.items.reduce((s, i) => s + num(i.cantidad) * num(i.precio), 0));
+
+/** Cantidad legible («10 UND de laptops; 2 UND de monitores» o «4 equipos»); null si no se indicó. */
+export function textoCantidad(e: EstadoAsistente): string | null {
+  if (CON_ITEMS.has(e.necesidad_tipo)) {
+    if (e.pendientes.includes("CANTIDAD")) return null;
+    const l = itemsConCantidad(e).filter((i) => num(i.cantidad) > 0).map((i) => `${num(i.cantidad)} ${t(i.unidad) || "UND"} de ${t(i.descripcion) || t(e.titulo)}`);
+    return l.length ? l.join("; ") : null;
+  }
+  if (CON_VOLUMEN.has(e.necesidad_tipo) && num(e.r.volumen_cantidad) > 0) return `${num(e.r.volumen_cantidad)} ${t(e.r.volumen_unidad) || "unidades"}`.trim();
+  return null;
+}
+
 /** Monto total estimado según las respuestas (0 si no se conoce). */
 export function montoTotal(e: EstadoAsistente) {
   if (e.conocimiento_valor === "DESCONOCIDO" || e.conocimiento_valor === "EVALUACION" || !e.conocimiento_valor) return 0;
-  if (e.necesidad_tipo === "PRODUCTO") return round(e.items.reduce((s, i) => s + num(i.cantidad) * num(i.precio), 0));
+  if (e.necesidad_tipo === "PRODUCTO") return totalItems(e);
+  // Cotización de precios u otro: por ítems; si un borrador anterior tenía un monto global, se respeta
+  if (CON_ITEMS.has(e.necesidad_tipo) && (totalItems(e) > 0 || num(e.monto) <= 0)) return totalItems(e);
   if (e.modalidad_valor === "MENSUAL") return round(num(e.monto) * Math.max(1, Math.round(num(e.meses))));
   return round(num(e.monto));
 }
@@ -259,10 +282,12 @@ export function revisar(e: EstadoAsistente, hoy: string, fechaMinima?: string, a
   falta(!p, "Elige qué necesitas gestionar.", 1, "necesidad");
   falta(t(e.titulo).length < 3 && !bloqueado.has("titulo"), "Indica en pocas palabras qué necesitas.", 2, "titulo");
   falta(t(e.problema).length < 10 && !bloqueado.has("problema"), "Cuéntanos qué problema o necesidad buscas resolver.", 2, "problema");
-  if (p === "PRODUCTO") {
-    falta(e.items.every((i) => num(i.cantidad) <= 0), "Indica la cantidad que necesitas (es obligatoria).", 2, "cantidad");
+  if (CON_ITEMS.has(p)) {
+    falta(e.items.every((i) => num(i.cantidad) <= 0), p === "ESTUDIO_MERCADO" ? "Indica cuántas unidades quieres cotizar (es obligatorio)." : "Indica la cantidad que necesitas (es obligatoria).", 2, "cantidad");
     falta(e.items.some((i) => num(i.cantidad) > 0) && e.items.some((i) => t(i.descripcion) && num(i.cantidad) <= 0), "Indica la cantidad de cada producto de la lista.", 2, "cantidad");
   }
+  if (VOLUMEN_OBLIGATORIO.has(p)) falta(num(e.r.volumen_cantidad) <= 0 || !t(e.r.volumen_unidad),
+    "Indica la cantidad o volumen del servicio (por ejemplo: 4 equipos, 2 guardias, 800 m²).", 2, "volumen");
   if (p === "SERVICIO" || p === "PROYECTO") falta(!t(e.r.alcance), "Describe el alcance: qué debe hacer el proveedor, dónde y cuánto (es obligatorio).", 2, "r.alcance");
   if (p === "RENOVACION") {
     falta(!t(e.r.proveedor_actual), "Indica el proveedor actual.", 2, "r.proveedor_actual");
@@ -350,9 +375,7 @@ export function pendientesDeConfirmar(e: EstadoAsistente, adjuntos: number): str
 /** Descripción estructurada de la necesidad, construida solo con lo que respondió. */
 export function generarDescripcion(e: EstadoAsistente): string {
   const partes: string[] = [];
-  const cant = e.necesidad_tipo === "PRODUCTO" && !e.pendientes.includes("CANTIDAD")
-    ? e.items.filter((i) => t(i.descripcion) || num(i.cantidad) > 0).map((i) => `${num(i.cantidad)} ${t(i.unidad) || "UND"} de ${t(i.descripcion) || t(e.titulo)}`).join("; ")
-    : "";
+  const cant = textoCantidad(e) ?? "";
   partes.push(`${NOMBRE_NECESIDAD[e.necesidad_tipo || "OTRO"]}: ${t(e.titulo) || "Pendiente de confirmar"}${cant ? ` (${cant})` : ""}.`);
   if (t(e.problema)) partes.push(`Necesidad: ${t(e.problema)}`);
   if (t(e.uso) || t(e.r.aplicacion)) partes.push(`Uso: ${t(e.uso) || t(e.r.aplicacion)}`);
@@ -396,8 +419,9 @@ export function resumenRespuestas(e: EstadoAsistente) {
 /** Líneas de la solicitud (mismas tablas que el formulario completo). */
 export function lineasDesde(e: EstadoAsistente) {
   const conocido = e.conocimiento_valor === "CONOCIDO" || e.conocimiento_valor === "REFERENCIAL";
-  if (e.necesidad_tipo === "PRODUCTO") {
-    const items = e.items.filter((i) => t(i.descripcion) || num(i.cantidad) > 0);
+  const porItems = e.necesidad_tipo === "PRODUCTO" || (CON_ITEMS.has(e.necesidad_tipo) && (totalItems(e) > 0 || !conocido || num(e.monto) <= 0));
+  if (porItems) {
+    const items = itemsConCantidad(e);
     return (items.length ? items : [{ descripcion: e.titulo, cantidad: "1", unidad: "UND", precio: "" }]).map((i) => ({
       descripcion: (t(i.descripcion) || t(e.titulo)).slice(0, 500),
       cantidad: num(i.cantidad) > 0 ? num(i.cantidad) : 1,
@@ -408,7 +432,8 @@ export function lineasDesde(e: EstadoAsistente) {
   if (conocido && e.modalidad_valor === "MENSUAL") {
     return [{ descripcion: t(e.titulo).slice(0, 500), cantidad: Math.max(1, Math.round(num(e.meses))), unidad: "MES", precio_estimado: Math.max(0, round(num(e.monto))) }];
   }
-  return [{ descripcion: t(e.titulo).slice(0, 500), cantidad: 1, unidad: "SERV", precio_estimado: conocido ? Math.max(0, round(num(e.monto))) : 0 }];
+  const volumen = CON_VOLUMEN.has(e.necesidad_tipo) ? textoCantidad(e) : null;
+  return [{ descripcion: `${t(e.titulo)}${volumen ? ` (${volumen})` : ""}`.slice(0, 500), cantidad: 1, unidad: "SERV", precio_estimado: conocido ? Math.max(0, round(num(e.monto))) : 0 }];
 }
 
 /** Datos de la cabecera tal como se guardan en la base de datos. */

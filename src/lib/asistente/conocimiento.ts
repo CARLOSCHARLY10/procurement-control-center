@@ -29,6 +29,8 @@ export type FichaTema = {
   tema: string;
   atributos: Atributo[];
   unidades: string[];
+  /** Cómo se mide la cantidad de un servicio (equipos, personas, m²…). */
+  medidas?: string[];
   /** Actividades típicas para armar el alcance de un servicio. */
   alcance?: string[];
   criterios: string[];
@@ -38,6 +40,7 @@ export type FichaTema = {
 export const CONOCIMIENTO: FichaTema[] = [
   {
     tema: "computadoras",
+    medidas: ["equipos", "usuarios"],
     atributos: [
       { nombre: "Uso principal", opciones: ["Ofimática y correo", "Diseño o ingeniería", "Análisis de datos", "Trabajo en campo"], ayuda: "Define la potencia necesaria." },
       { nombre: "Procesador", opciones: ["Gama media (suficiente para oficina)", "Gama alta (diseño, ingeniería o datos)"] },
@@ -54,6 +57,7 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "mantenimiento",
+    medidas: ["equipos", "visitas", "instalaciones"],
     atributos: [
       { nombre: "Tipo de mantenimiento", opciones: ["Preventivo", "Correctivo", "Integral (preventivo y correctivo)"] },
       { nombre: "Frecuencia", opciones: ["Una sola vez", "Mensual", "Trimestral", "Semestral"] },
@@ -69,6 +73,7 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "impresion",
+    medidas: ["impresoras", "equipos"],
     atributos: [
       { nombre: "Tipo", opciones: ["Tóner original", "Tóner compatible", "Cartucho de tinta"] },
       { nombre: "Color", opciones: ["Negro", "Juego de colores (CMYK)"] },
@@ -80,6 +85,7 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "mobiliario",
+    medidas: ["puestos de trabajo", "ambientes"],
     atributos: [
       { nombre: "Tipo", opciones: ["Silla operativa", "Silla ejecutiva", "Escritorio", "Archivador", "Estantería"] },
       { nombre: "Material", opciones: ["Melamina", "Metal", "Madera", "Malla y tela"] },
@@ -94,6 +100,7 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "software",
+    medidas: ["usuarios", "licencias"],
     atributos: [
       { nombre: "Modalidad", opciones: ["Suscripción anual", "Licencia perpetua", "Software como servicio (en la nube)"] },
       { nombre: "Tipo de licencia", opciones: ["Por usuario", "Por equipo", "Corporativa"] },
@@ -108,6 +115,7 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "limpieza",
+    medidas: ["m²", "personas", "ambientes"],
     atributos: [
       { nombre: "Frecuencia", opciones: ["Diaria", "Tres veces por semana", "Semanal"] },
       { nombre: "Personal", opciones: ["1 persona", "2 personas", "Según la superficie"] },
@@ -122,6 +130,7 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "seguridad",
+    medidas: ["puestos de guardia", "cámaras", "personas"],
     atributos: [
       { nombre: "Tipo", opciones: ["Guardia de seguridad", "Cámaras de videovigilancia", "Equipo de protección personal", "Extintores"] },
       { nombre: "Cobertura", opciones: ["12 horas", "24 horas", "Solo días laborables"] },
@@ -134,6 +143,7 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "capacitacion",
+    medidas: ["participantes", "horas", "cursos"],
     atributos: [
       { nombre: "Modalidad", opciones: ["Presencial", "Virtual", "Mixta"] },
       { nombre: "Duración", opciones: ["4 horas", "8 horas", "16 horas", "40 horas"] },
@@ -148,6 +158,7 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "obra",
+    medidas: ["m²", "ambientes", "metros lineales"],
     atributos: [
       { nombre: "Tipo de trabajo", opciones: ["Remodelación", "Instalación eléctrica", "Pintura", "Divisiones de oficina", "Obra civil"] },
       { nombre: "Superficie", opciones: ["Menos de 50 m²", "50 a 200 m²", "Más de 200 m²"] },
@@ -162,6 +173,7 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "vehiculos",
+    medidas: ["vehículos", "viajes", "rutas"],
     atributos: [
       { nombre: "Modalidad", opciones: ["Compra", "Alquiler", "Servicio de transporte"] },
       { nombre: "Tipo", opciones: ["Automóvil", "Camioneta", "Furgoneta", "Camión", "Bus o buseta"] },
@@ -176,6 +188,7 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "utiles",
+    medidas: ["personas", "áreas"],
     atributos: [
       { nombre: "Tipo", opciones: ["Papel", "Esferos y lápices", "Carpetas y archivo", "Útiles de oficina varios"] },
       { nombre: "Formato", opciones: ["A4", "Oficio", "Carta"] },
@@ -188,6 +201,7 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "eventos",
+    medidas: ["asistentes", "eventos", "porciones"],
     atributos: [
       { nombre: "Tipo de evento", opciones: ["Reunión de trabajo", "Evento formativo", "Evento con clientes", "Celebración interna"] },
       { nombre: "Número de asistentes", opciones: ["Hasta 20", "20 a 50", "50 a 100", "Más de 100"] },
@@ -202,6 +216,7 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "consultoria",
+    medidas: ["meses", "horas", "entregables"],
     atributos: [
       { nombre: "Tipo", opciones: ["Diagnóstico", "Diseño de procesos", "Auditoría", "Acompañamiento en la implementación"] },
       { nombre: "Duración", opciones: ["1 mes", "3 meses", "6 meses"] },
@@ -214,6 +229,9 @@ export const CONOCIMIENTO: FichaTema[] = [
     adjuntos: ["Términos de referencia", "Información de la situación actual"],
   },
 ];
+
+/** Medidas frecuentes de un servicio cuando no hay un tema reconocido. */
+export const MEDIDAS_GENERALES = ["equipos", "personas", "visitas", "horas", "meses", "m²"];
 
 const POR_TEMA = new Map(CONOCIMIENTO.map((f) => [f.tema, f]));
 
