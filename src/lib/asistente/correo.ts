@@ -74,7 +74,7 @@ export function informeSolicitud(e: EstadoAsistente, c: ContextoInforme) {
   const descripcion = (e.descripcion_editada ?? generarDescripcion(e)).trim();
   const pendientes = pendientesDeConfirmar(e, c.adjuntos).filter((p) => !p.startsWith("Documentos de apoyo"));
   const asunto = `${e.urgente ? "[URGENTE] " : ""}Solicitud de compra ${c.codigo ?? ""}: ${e.titulo.trim()}`.replace(/\s+/g, " ").slice(0, 180);
-  const aviso = "Este es un resumen informativo generado por la plataforma de Compras a partir de las respuestas del solicitante. No autoriza la contratación: la solicitud sigue su flujo de aprobación.";
+  const aviso = "Este es un resumen informativo generado por la plataforma de Compras a partir de las respuestas del solicitante. No autoriza la contratación: la solicitud la revisa y aprueba el Analista de Compras.";
   const texto = [
     `${c.solicitante} registró una solicitud de compra el ${c.fechaEnvio} y te incluyó entre las personas a informar.`,
     "",

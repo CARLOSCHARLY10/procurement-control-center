@@ -6,7 +6,7 @@ import { z } from "zod";
 import { exigirSesion, tieneAlguno } from "@/lib/auth";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { fechaHora } from "@/lib/fechas";
-import { accionHistorial, DECISIONES, dinero, TIPOS_APROBADOR } from "@/lib/solicitudes";
+import { accionHistorial, DECISIONES, dinero, hoyEcuador, TIPOS_APROBADOR } from "@/lib/solicitudes";
 import { Encabezado } from "@/components/Encabezado";
 import { EstadoSolicitud } from "@/components/EstadoSolicitud";
 import { Aviso, Celda, Etiqueta, Tabla, Tarjeta } from "@/components/ui";
@@ -16,6 +16,8 @@ import { AprobacionGerencia } from "./AprobacionGerencia";
 import { ValidacionTecnica } from "./ValidacionTecnica";
 import { FichaTecnica } from "./FichaTecnica";
 import { Requerimiento } from "./Requerimiento";
+import { AyudaAnalista } from "./AyudaAnalista";
+import { estadoDesdeSolicitud, revisionAnalista, type SolicitudParaRevision } from "@/lib/asistente/analista";
 import { Adjuntos } from "@/components/Adjuntos";
 
 export const metadata: Metadata = { title: "Ficha de solicitud" };
@@ -27,7 +29,7 @@ const CONFIRMACIONES = {
   RECHAZAR: "La solicitud fue rechazada y se avisó al solicitante.",
   DEVOLVER: "La solicitud fue devuelta al solicitante para que la corrija.",
   CERRAR: "La solicitud quedó cerrada: compra completada. Se avisó al solicitante.",
-  ENVIADA: "Tu solicitud fue enviada a aprobación. Compras la revisará y te contactará para confirmar lo pendiente. El registro no representa autorización para contratar.",
+  ENVIADA: "Tu solicitud fue enviada. El Analista de Compras la revisará, te escribirá si falta algo y la aprobará. El registro no representa autorización para contratar.",
   DUPLICAR: "Se creó este borrador nuevo copiando la solicitud anterior. Revise los datos (sobre todo la fecha requerida) y envíelo cuando esté listo.",
 } as const;
 
@@ -40,7 +42,7 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
   if (!z.uuid().safeParse(id).success) notFound();
 
   const supabase = await crearClienteServidor();
-  const [{ data: s }, { data: lineas }, { data: aprobaciones }, { data: historial }, { data: pendientes }] = await Promise.all([
+  const [{ data: s }, { data: lineas }, { data: aprobaciones }, { data: historial }, { data: pendientes }, { data: adjuntos }] = await Promise.all([
     supabase
       .from("solicitudes")
       .select("*, solicitante:perfiles!solicitudes_solicitante_id_fkey(nombre_completo, email), area:areas(nombre), centro:centros_costo(codigo, nombre), categoria:categorias_compra(nombre), criterio:criterios_prioridad(nombre)")
@@ -50,6 +52,7 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
     supabase.from("aprobaciones").select("id, ronda, nivel, tipo_aprobador, decision, comentario, decidido_en, aprobador:perfiles(nombre_completo)").eq("solicitud_id", id).order("ronda", { ascending: false }).order("nivel"),
     supabase.from("historial_estados").select("id, accion, estado_nuevo, comentario, ocurrido_en, usuario_id").eq("entidad", "SOLICITUD").eq("registro_id", id).order("ocurrido_en", { ascending: false }),
     supabase.rpc("mis_aprobaciones_pendientes"),
+    supabase.from("adjuntos").select("tipo_documento").eq("entidad", "SOLICITUD").eq("registro_id", id).eq("activo", true).eq("cargado", true),
   ]);
   if (!s) notFound(); // no existe o RLS no le permite verla
 
@@ -68,6 +71,29 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
   const nombreDe = new Map((actores ?? []).map((a) => [a.id, a.nombre_completo]));
   const rondaActual = s.ronda as number;
   const flujo = (aprobaciones ?? []).filter((a) => a.ronda === rondaActual);
+  const nivelActual = flujo.find((a) => a.nivel === s.nivel_actual);
+  const enRevisionAnalista = s.estado === "EN_APROBACION" && nivelActual?.tipo_aprobador === "ANALISTA_COMPRAS";
+  const esAnalistaAsignado = s.comprador_id === sesion.usuarioId && tieneAlguno(sesion, ["COMPRADOR"]);
+  const verAyuda = (esAnalistaAsignado || tieneAlguno(sesion, ["JEFATURA"]))
+    && (enRevisionAnalista || (["APROBADA", "EN_GESTION"].includes(s.estado) && !!s.comprador_id));
+  const revision = verAyuda
+    ? revisionAnalista(estadoDesdeSolicitud(s as unknown as SolicitudParaRevision, lineas ?? []), {
+        hoy: hoyEcuador(),
+        fechaMinima: enRevisionAnalista ? s.fecha_minima : null,
+        adjuntos: adjuntos?.length ?? 0,
+        tiposAdjuntos: (adjuntos ?? []).map((a) => a.tipo_documento).filter(Boolean) as string[],
+        licitacion: s.licitacion,
+        alertaFragmentacion: s.alerta_fragmentacion,
+        aprobacionVerificada: s.aprobacion_gerencia_requiere_verificar ? Boolean(s.aprobacion_gerencia_verificada_en) : null,
+      })
+    : null;
+  const textoConfirmacion = hecho === "APROBAR" && s.estado === "EN_GESTION"
+    ? "Aprobada: la solicitud pasó a gestión de compra contigo como analista. Ya puedes registrar cotizaciones."
+    : hecho === "APROBAR" && s.estado === "APROBADA" && s.aprobacion_gerencia_requiere_verificar && !s.aprobacion_gerencia_verificada_en
+      ? "Aprobada. Es una compra urgente: pasará a gestión en cuanto la Jefatura de Compras verifique la aprobación de la gerencia."
+      : hecho === "DEVOLVER" && s.comprador_id === sesion.usuarioId
+        ? "La solicitud fue devuelta al solicitante con tus preguntas. Volverá a ti cuando la corrija y la reenvíe."
+        : confirmacion;
 
   return (
     <>
@@ -77,7 +103,7 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
         descripcion={`Solicitado por ${(s.solicitante as Nombre)?.nombre_completo ?? "—"} el ${fechaHora(s.creado_en)}`}
         acciones={<EstadoSolicitud estado={s.estado} />}
       />
-      {confirmacion && <div className="mb-4"><Aviso tipo="exito">{confirmacion}</Aviso></div>}
+      {textoConfirmacion && <div className="mb-4"><Aviso tipo="exito">{textoConfirmacion}</Aviso></div>}
       {typeof aviso === "string" && <div className="mb-4"><Aviso tipo="error">El borrador se guardó, pero no se pudo enviar: {aviso}</Aviso></div>}
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -109,6 +135,8 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
 
           {(s.origen === "ASISTENTE" || s.licitacion === "REQUIERE" || s.alerta_fragmentacion) && <Requerimiento s={s} />}
 
+          {revision && <AyudaAnalista revision={revision} enRevision={enRevisionAnalista} />}
+
           <FichaTecnica s={s} />
 
           <Tarjeta titulo="Líneas">
@@ -135,7 +163,7 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
 
           <AprobacionGerencia s={s} sesion={sesion} />
 
-          <GestionCompra s={s} sesion={sesion} />
+          <GestionCompra s={s} sesion={sesion} enRevisionAnalista={enRevisionAnalista} />
 
           <Tarjeta titulo="Historial">
             {historial?.length ? (
@@ -153,9 +181,11 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
         </div>
 
         <div className="space-y-6">
-          {puedoDecidir && (
+          {puedoDecidir && (enRevisionAnalista ? (
+            <Tarjeta titulo="Revisión del Analista de Compras"><Decidir id={id} analista preguntas={revision?.preguntas ?? []} /></Tarjeta>
+          ) : (
             <Tarjeta titulo={`Su decisión · nivel ${s.nivel_actual} de ${s.niveles_total}`}><Decidir id={id} /></Tarjeta>
-          )}
+          ))}
           {esSolicitante && s.estado === "BORRADOR" && (
             <Tarjeta titulo="Borrador">
               <div className="space-y-3">
@@ -178,6 +208,9 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
                         <Etiqueta color={d.color}>{d.etiqueta}</Etiqueta>
                       </div>
                       <p className="text-xs text-slate-600">{TIPOS_APROBADOR[a.tipo_aprobador as keyof typeof TIPOS_APROBADOR]}</p>
+                      {a.tipo_aprobador === "ANALISTA_COMPRAS" && a.decision === "PENDIENTE" && (
+                        <p className="mt-1 text-xs text-slate-700">{(a.aprobador as unknown as Nombre)?.nombre_completo ?? "Sin asignar: la Jefatura de Compras asignará el analista"}</p>
+                      )}
                       {a.decidido_en && (
                         <p className="mt-1 text-xs text-slate-500">{(a.aprobador as unknown as Nombre)?.nombre_completo} · {fechaHora(a.decidido_en)}</p>
                       )}
@@ -186,7 +219,7 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
                   );
                 })}
               </ol>
-            ) : <p className="text-sm text-slate-500">Se define al enviar la solicitud, según las reglas de aprobación.</p>}
+            ) : <p className="text-sm text-slate-500">Al enviarla, la revisa y aprueba el Analista de Compras de la categoría.</p>}
           </Tarjeta>
 
           {puedoAnular && <Tarjeta><Anular id={id} /></Tarjeta>}

@@ -26,7 +26,7 @@ export async function verificarAprobacion(_: EstadoFormulario, formData: FormDat
   if (error) return { mensaje: mensajeError(error) };
   revalidatePath(`/solicitudes/${datos.data.id}`);
   revalidatePath("/compras");
-  return { ok: true, mensaje: "Aprobación verificada. Ya puede asignar el analista de compras." };
+  return { ok: true, mensaje: "Aprobación verificada. Si el analista ya la aprobó, pasa a gestión de compra; si no, el analista puede continuar con la revisión." };
 }
 
 const opcional = (max: number) => z.string().trim().max(max).transform((v) => (v === "" ? null : v));

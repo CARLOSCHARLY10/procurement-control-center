@@ -21,7 +21,7 @@ export const LICITACION = {
 export function Requerimiento({ s }: { s: S }) {
   const lic = LICITACION[s.licitacion as keyof typeof LICITACION] ?? LICITACION.POR_DETERMINAR;
   const resumen = s.respuestas_asistente?.resumen ?? [];
-  const autorizacion = { BORRADOR: "Aún no se envía a aprobación", EN_APROBACION: "En el flujo de aprobación", RECHAZADA: "Rechazada", ANULADA: "Anulada" }[s.estado] ?? "Aprobada por el flujo de aprobación";
+  const autorizacion = { BORRADOR: "Aún no se envía a aprobación", EN_APROBACION: "Pendiente: la otorga el Analista de Compras al aprobarla", RECHAZADA: "Rechazada", ANULADA: "Anulada" }[s.estado] ?? "Aprobada por el flujo de aprobación";
   return (
     <Tarjeta titulo="Requerimiento y presupuesto">
       <div className="mb-4 flex flex-wrap items-center gap-2">

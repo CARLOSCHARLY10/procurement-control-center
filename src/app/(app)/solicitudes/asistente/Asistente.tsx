@@ -509,7 +509,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
             <>
               <Bloque titulo="Cuéntanos qué necesitas" descripcion="Responde con tus palabras. No necesitas conocer términos técnicos de Compras.">
                 <p className="text-xs text-slate-500"><Marca /> necesario para enviar (usa las sugerencias de un clic; solo algunos datos permiten «No lo sé todavía») · <Marca recomendado /> ayuda a cotizar mejor · <Marca opcional /> si lo tienes</p>
-                <Campo campo="titulo" etiqueta={TITULO_POR_NECESIDAD[e.necesidad_tipo][0]} porque="Es el nombre corto con el que Compras y los aprobadores identificarán tu solicitud.">
+                <Campo campo="titulo" etiqueta={TITULO_POR_NECESIDAD[e.necesidad_tipo][0]} porque="Es el nombre corto con el que el Analista de Compras identificará tu solicitud.">
                   <input aria-label="Qué necesitas" className={clase} maxLength={150} value={e.titulo} placeholder={TITULO_POR_NECESIDAD[e.necesidad_tipo][1]} onChange={(x) => cambiar({ titulo: x.target.value })} />
                   <Rapidas etiqueta={e.titulo.trim().length < 3 ? "Ejemplos frecuentes:" : "O usa:"} opciones={sugerirTitulo(e)} ocultar={e.titulo} elegir={(v) => cambiar({ titulo: v })} />
                   <GuiaTexto valor={e.titulo} campo="titulo" necesidad={e.necesidad_tipo} aplicar={(v) => cambiar({ titulo: v })} />
@@ -1033,7 +1033,7 @@ function Resumen({ e, cambiar, ir, corregir, centros, categorias, criterios, usu
     ["Estimación económica", <>{OPCIONES_VALOR.find(([k]) => k === e.conocimiento_valor)?.[1] ?? P}{total > 0 && <> · <strong>{dinero(total)}</strong></>}{e.referencia_monto && <span className="block text-xs text-slate-500">Respaldo: {e.referencia_monto}</span>}</>, 4],
     ["Disponibilidad presupuestaria", OPCIONES_DISPONIBILIDAD.find(([k]) => k === e.disponibilidad_presupuesto)?.[1] ?? P, 4],
     ["Partida presupuestaria", e.partida_presupuestaria || "No indicada", 4],
-    ["Autorización del gasto", "Pendiente: la otorga el flujo de aprobación (este registro no autoriza la contratación)", 0],
+    ["Autorización del gasto", "Pendiente: la otorga el Analista de Compras al aprobarla (este registro no autoriza la contratación)", 0],
     ["Licitación", <span key="l" className={licitacion.estado === "REQUIERE" ? "font-medium text-red-700" : ""}>{licitacion.motivo}</span>, 4],
     ["Expectativa de apoyo de Compras", e.apoyo_compras.length ? e.apoyo_compras.map((a) => NOMBRE_APOYO[a]).join(" · ") : P, 5],
     ["Estudio de mercado", e.estudio_mercado ? `Sí${e.sin_intencion_compra ? " (sin intención de compra inmediata)" : ""}` : "No", 5],

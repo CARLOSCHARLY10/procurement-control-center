@@ -9,7 +9,7 @@ import { Encabezado } from "@/components/Encabezado";
 import { MarcaLicitacion } from "@/components/MarcaLicitacion";
 import { Celda, Etiqueta, Tabla } from "@/components/ui";
 
-export const metadata: Metadata = { title: "Bandeja de aprobación" };
+export const metadata: Metadata = { title: "Por revisar y aprobar" };
 
 type Fila = {
   id: string; codigo: string; titulo: string; monto_estimado: number; moneda: string; prioridad: string; tipo_compra: string | null;
@@ -33,7 +33,7 @@ export default async function BandejaAprobacion() {
 
   return (
     <>
-      <Encabezado titulo="Bandeja de aprobación" descripcion="Solicitudes que esperan su decisión, de la más antigua a la más reciente." />
+      <Encabezado titulo="Por revisar y aprobar" descripcion="Solicitudes que esperan su decisión, de la más antigua a la más reciente. Ábrala para revisarla con la ayuda de Compras." />
       <Tabla columnas={["Código", "Título", "Solicitante", "Área · CC", "Monto", "Tipo de compra", "Nivel", "Enviada"]} vacio={!filas.length}>
         {filas.map((f) => (
           <tr key={f.id}>

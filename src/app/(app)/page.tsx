@@ -29,7 +29,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       { etiqueta: "Mis solicitudes en aprobación", valor: enAprobacion.count ?? 0, href: "/solicitudes?vista=mias&estado=EN_APROBACION" },
       { etiqueta: "Mis solicitudes aprobadas", valor: aprobadas.count ?? 0, href: "/solicitudes?vista=mias&estado=APROBADA" },
     ] : []),
-    ...(sesion.roles.some((r) => ["APROBADOR", "JEFATURA"].includes(r)) ? [{ etiqueta: "Por aprobar", valor: (pendientes ?? []).length, href: "/aprobaciones" }] : []),
+    ...(sesion.roles.some((r) => ["COMPRADOR", "APROBADOR", "JEFATURA"].includes(r)) ? [{ etiqueta: "Por revisar y aprobar", valor: (pendientes ?? []).length, href: "/aprobaciones" }] : []),
     ...(esJefatura ? [
       { etiqueta: "Solicitudes por asignar analista", valor: porAsignar.count ?? 0, href: "/compras" },
       { etiqueta: "OC por aprobar", valor: (ocPorAprobar ?? []).length, href: "/compras" },

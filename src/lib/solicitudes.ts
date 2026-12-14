@@ -24,6 +24,7 @@ export const TIPOS_APROBADOR = {
   APROBADOR_AREA: "Aprobador del área",
   JEFATURA: "Jefatura de Compras",
   USUARIO: "Persona específica",
+  ANALISTA_COMPRAS: "Analista de Compras (revisa y aprueba)",
 } as const;
 
 export const ACCIONES_HISTORIAL: Record<string, string> = {
@@ -34,6 +35,9 @@ export const ACCIONES_HISTORIAL: Record<string, string> = {
   ANULAR: "Anulada",
   ASIGNAR: "Analista de compras asignado",
   REASIGNAR: "Analista de compras reasignado",
+  ASIGNAR_REVISION: "Analista de compras asignado para revisar y aprobar",
+  REASIGNAR_REVISION: "Analista de compras reasignado para revisar y aprobar",
+  PASAR_A_GESTION: "Pasa a gestión de compra con el analista que la aprobó",
   CERRAR: "Solicitud cerrada (compra completada)",
   CERRAR_AUTOMATICO: "Cerrada automáticamente (todo recibido)",
   EMITIR: "Orden de compra emitida",

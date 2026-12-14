@@ -224,11 +224,28 @@ Para cada tema:
 - **Diseño móvil:** encabezado fijo, menú en botones con contadores y márgenes para el área segura del teléfono.
 - **Nombre del rol:** «Comprador» se muestra ahora como «Analista de Compras» en toda la plataforma. El código interno del rol (`COMPRADOR`) no cambia, así que los usuarios, permisos y datos existentes siguen igual. Migración `20261214000015_rol_analista_compras.sql` (solo actualiza el nombre y la descripción del rol).
 
+### El Analista de Compras revisa y aprueba (14/12/2026)
+
+- **Nuevo flujo:** al enviarse, la solicitud ya no pasa por el Aprobador. Va al Analista de Compras por defecto de su categoría (Categorías de compra → «Analista por defecto»). Si la categoría no tiene uno, la Jefatura lo asigna desde «Gestión de compras» → «Por revisar sin analista».
+- **Decisión del analista** (bandeja «Por revisar y aprobar»):
+  - **Aprobar y pasar a gestión:** la solicitud queda en gestión de compra con ese analista y ya puede cotizar.
+  - **Devolver con preguntas:** vuelve a borrador del solicitante con las preguntas. Al reenviarla regresa al mismo analista.
+  - **Rechazar**, con el motivo.
+- **Compra urgente:** la Jefatura sigue verificando la aprobación de la gerencia. Si el analista aprueba antes, la solicitud queda «Aprobada» y pasa sola a gestión cuando la Jefatura verifica.
+- **Ayuda de Compras para el analista** (`src/lib/asistente/analista.ts`, sin IA) en la ficha de la solicitud:
+  - lista de verificación de los requisitos mínimos (qué, cuánto, por qué, quién, requisitos técnicos, alcance, entrega, aceptación) y de los datos de la compra (categoría, fecha alcanzable, valor, presupuesto, respaldos, aprobación de la gerencia);
+  - lo que falta, está pendiente de confirmar, es contradictorio o está redactado de forma poco clara, con los mismos criterios que vio el solicitante. Si las especificaciones son muy generales (por ejemplo, faltan memoria, procesador y almacenamiento de unas laptops), lo marca como esencial;
+  - próximos pasos: licitación (desde USD 50.000) o referencias de precio para determinarla, estudio de mercado, cotizaciones comparables (buena práctica: al menos 3), posible fraccionamiento, marca sin equivalentes, renovación de contrato, presupuesto por confirmar y lo que el solicitante pidió a Compras;
+  - preguntas para el solicitante que el analista marca y agrega al comentario para devolverla.
+  Es orientativa: no inventa especificaciones, proveedores ni precios, y la decisión es del analista.
+- **Compatibilidad:** no se borra nada. Las solicitudes que ya estaban en aprobación terminan con los aprobadores. El rol Aprobador, las reglas y el historial se conservan. El administrador puede volver al flujo anterior en «Reglas de aprobación» → «Quién aprueba las solicitudes», o con `update public.configuracion_flujo set aprobacion_por_analista = false;`.
+- **Base de datos:** migración `20261214000016_aprobacion_por_analista.sql`. Agrega la tabla `configuracion_flujo` (una fila, solo el administrador la cambia, con auditoría) y el tipo de nivel `ANALISTA_COMPRAS`. Actualiza `solicitud_enviar`, `solicitud_decidir`, `solicitud_asignar` y `solicitud_verificar_aprobacion`, y agrega `solicitudes_sin_analista`.
+
 ## 7. Pruebas
 
-- Base de datos (pgTAP): 338 de 338 (11 nuevas de autorregistro).
-- Motor, calidad de textos, bloqueo por etapa, correo y textos derivados (Vitest): 138 de 138 (`npm test`).
-- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 16 de 16 de frases rápidas, cantidad, autocompletado y «No lo sé» en datos esenciales + 9 de 9 de ayuda técnica por tema + 12 de 12 de motivo, requisitos mínimos y cantidad en todos los caminos + 15 de 15 de las correcciones del documento de mejoras (texto sin sentido, correo obligatorio, aprobación clasificada y verificada por la Jefatura) + 14 de 14 de sugerencias que se actualizan y nuevos tipos de compra + 5 de 5 de registro abierto + 7 de 7 de app instalable y diseño móvil.
+- Base de datos (pgTAP): 370 de 370 (32 nuevas de la aprobación por el analista).
+- Motor, calidad de textos, bloqueo por etapa, correo y textos derivados (Vitest): 150 de 150 (`npm test`).
+- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 16 de 16 de frases rápidas, cantidad, autocompletado y «No lo sé» en datos esenciales + 9 de 9 de ayuda técnica por tema + 12 de 12 de motivo, requisitos mínimos y cantidad en todos los caminos + 15 de 15 de las correcciones del documento de mejoras (texto sin sentido, correo obligatorio, aprobación clasificada y verificada por la Jefatura) + 14 de 14 de sugerencias que se actualizan y nuevos tipos de compra + 5 de 5 de registro abierto + 7 de 7 de app instalable y diseño móvil + 17 de 17 de revisión y aprobación por el Analista de Compras.
 - `npm run lint` y `npm run build` sin errores.
 
 ## 8. Pendientes

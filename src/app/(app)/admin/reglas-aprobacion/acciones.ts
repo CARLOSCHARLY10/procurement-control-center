@@ -41,3 +41,13 @@ export async function cambiarEstadoRegla(formData: FormData) {
   await supabase.from("reglas_aprobacion").update({ activo: datos.data.activo === "true" }).eq("id", datos.data.id);
   revalidatePath("/admin/reglas-aprobacion");
 }
+
+/** Quién aprueba las solicitudes nuevas: el Analista de Compras o los aprobadores por reglas. */
+export async function cambiarFlujo(formData: FormData) {
+  await exigirRol(["ADMIN"]);
+  const datos = z.object({ por_analista: z.enum(["true", "false"]) }).safeParse(Object.fromEntries(formData));
+  if (!datos.success) return;
+  const supabase = await crearClienteServidor();
+  await supabase.from("configuracion_flujo").update({ aprobacion_por_analista: datos.data.por_analista === "true" }).eq("id", 1);
+  revalidatePath("/admin/reglas-aprobacion");
+}

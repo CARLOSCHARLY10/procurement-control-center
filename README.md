@@ -41,8 +41,9 @@ Plataforma web para gestionar solicitudes de compra, órdenes de compra, aprobac
 - **Solicitudes de compra** con líneas (descripción, cantidad, unidad, precio estimado) y monto calculado automáticamente en USD.
 - **Código único** `SOL-AAAA-NNNNNN`, asignado por la base de datos al enviar a aprobación (no se repite ni se reutiliza; el año se toma en hora de Ecuador).
 - Borradores editables solo por su autor; al enviar, la solicitud queda bloqueada.
-- **Reglas de aprobación configurables** (Administrador): por área, categoría y rango de monto, hasta 5 niveles; el aprobador puede ser el Aprobador del área, la Jefatura o un usuario específico. Sin reglas, aplica un nivel con el Aprobador del área.
-- **Bandeja de aprobación**: aprobar, rechazar o devolver para corregir (motivo obligatorio al rechazar o devolver). Al devolver, la solicitud conserva su código.
+- **Aprobación por el Analista de Compras** (flujo activo): al enviarse, la solicitud la revisa el analista de su categoría (o el que asigne la Jefatura) con la ayuda de Compras: lista de verificación de requisitos mínimos, pendientes, próximos pasos y preguntas para el solicitante. El analista la aprueba (pasa directo a gestión de compra), la devuelve con preguntas o la rechaza.
+- **Reglas de aprobación configurables** (Administrador, flujo anterior que se puede reactivar en «Reglas de aprobación»): por área, categoría y rango de monto, hasta 5 niveles; el aprobador puede ser el Aprobador del área, la Jefatura o un usuario específico. Sin reglas, aplica un nivel con el Aprobador del área.
+- **Bandeja «Por revisar y aprobar»**: aprobar, rechazar o devolver para corregir (motivo obligatorio al rechazar o devolver). Al devolver, la solicitud conserva su código.
 - Separación de funciones: nadie aprueba su propia solicitud ni dos niveles de la misma ronda.
 - Anulación con motivo (el solicitante mientras no esté aprobada; la Jefatura también aprobadas).
 - Historial de estados inalterable y **notificaciones** en la aplicación; al aprobarse, la Jefatura recibe aviso para asignar comprador.
@@ -138,8 +139,8 @@ Los correos locales se ven en http://127.0.0.1:54324 (Mailpit).
 ## Pruebas
 
 ```bash
-npm test               # 122 pruebas del motor del asistente, la calidad de los textos, el bloqueo por etapa, el informe por correo y el autocompletado
-npx supabase test db   # 338 pruebas de seguridad de la base de datos (RLS, roles, auditoría, solicitudes, aprobaciones, compras, adjuntos, recepción, comparador, ahorros, ficha técnica, prioridades, correos, compras urgentes y autorregistro)
+npm test               # 150 pruebas del motor del asistente, la calidad de los textos, el bloqueo por etapa, el informe por correo y el autocompletado
+npx supabase test db   # 370 pruebas de seguridad de la base de datos (RLS, roles, auditoría, solicitudes, aprobaciones, compras, adjuntos, recepción, comparador, ahorros, ficha técnica, prioridades, correos, compras urgentes, autorregistro y aprobación por el analista)
 npm run lint
 npm run build
 ```

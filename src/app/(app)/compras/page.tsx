@@ -45,12 +45,17 @@ export default async function GestionCompras() {
   const veTodo = tieneAlguno(sesion, ["JEFATURA", "AUDITOR"]);
   const esComprador = tieneAlguno(sesion, ["COMPRADOR"]);
 
-  const [porAsignar, enGestion, mias, ocPorAprobar] = await Promise.all([
+  const [porAsignar, enGestion, mias, ocPorAprobar, sinAnalista] = await Promise.all([
     veTodo ? supabase.from("solicitudes").select(columnas).eq("estado", "APROBADA").order("aprobada_en") : Promise.resolve({ data: [] }),
     veTodo ? supabase.from("solicitudes").select(columnas).eq("estado", "EN_GESTION").order("asignada_en", { ascending: false }).limit(200) : Promise.resolve({ data: [] }),
     esComprador ? supabase.from("solicitudes").select(columnas).eq("estado", "EN_GESTION").eq("comprador_id", sesion.usuarioId).order("fecha_requerida") : Promise.resolve({ data: [] }),
     tieneAlguno(sesion, ["JEFATURA"]) ? supabase.rpc("mis_oc_por_aprobar") : Promise.resolve({ data: [] }),
+    tieneAlguno(sesion, ["JEFATURA"]) ? supabase.rpc("solicitudes_sin_analista") : Promise.resolve({ data: [] }),
   ]);
+  const idsSinAnalista = ((sinAnalista.data ?? []) as { solicitud_id: string }[]).map((x) => x.solicitud_id);
+  const { data: porRevisar } = idsSinAnalista.length
+    ? await supabase.from("solicitudes").select(columnas).in("id", idsSinAnalista).order("enviada_en")
+    : { data: [] };
   const idsOC = ((ocPorAprobar.data ?? []) as { oc_id: string }[]).map((o) => o.oc_id);
   const { data: ocs } = idsOC.length
     ? await supabase.from("ordenes_compra").select("id, codigo, monto_total, moneda, creado_en, proveedor:proveedores(razon_social), solicitud:solicitudes(codigo, monto_estimado)").in("id", idsOC)
@@ -58,10 +63,13 @@ export default async function GestionCompras() {
 
   return (
     <>
-      <Encabezado titulo="Gestión de compras" descripcion="Solicitudes aprobadas por asignar, en gestión y órdenes que requieren su decisión." />
+      <Encabezado titulo="Gestión de compras" descripcion="Solicitudes por asignar analista, en gestión y órdenes que requieren su decisión." />
       <div className="space-y-6">
         {esComprador && (
           <Tarjeta titulo="Mis solicitudes asignadas"><TablaSolicitudes filas={(mias.data ?? []) as unknown as Fila[]} /></Tarjeta>
+        )}
+        {tieneAlguno(sesion, ["JEFATURA"]) && (
+          <Tarjeta titulo="Por revisar sin analista (asigne quién la revisa y aprueba)"><TablaSolicitudes filas={(porRevisar ?? []) as unknown as Fila[]} /></Tarjeta>
         )}
         {tieneAlguno(sesion, ["JEFATURA"]) && (
           <Tarjeta titulo="Órdenes de compra por aprobar (exceden lo aprobado)">
@@ -81,7 +89,7 @@ export default async function GestionCompras() {
         )}
         {veTodo && (
           <>
-            <Tarjeta titulo="Aprobadas por asignar analista"><TablaSolicitudes filas={(porAsignar.data ?? []) as unknown as Fila[]} /></Tarjeta>
+            <Tarjeta titulo="Aprobadas por asignar analista o por verificar (compras urgentes)"><TablaSolicitudes filas={(porAsignar.data ?? []) as unknown as Fila[]} /></Tarjeta>
             <Tarjeta titulo="En gestión de compra"><TablaSolicitudes filas={(enGestion.data ?? []) as unknown as Fila[]} conComprador /></Tarjeta>
           </>
         )}
