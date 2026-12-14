@@ -50,12 +50,27 @@ export const situacionesElegidas = (e: EstadoAsistente) => t(e.r.motivo_situacio
 
 const unir = (l: string[]) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}`);
 
+/** Situaciones que se ofrecen para el motivo: las generales más las propias del tipo de compra detectado. */
+export function situacionesDisponibles(e: EstadoAsistente, motivo = e.r.motivo): string[] {
+  const m = MOTIVOS.find((x) => x.k === motivo);
+  if (!m) return [];
+  const propias = fichasDe(temasDetectados(e)).flatMap((f) => f.situaciones?.[m.k as keyof NonNullable<FichaTema["situaciones"]>] ?? []);
+  return [...new Set([...propias, ...m.situaciones])];
+}
+
+/** Ejemplo de una buena explicación: el del tipo de compra detectado, o null si no hay tema. */
+export function ejemploDelTema(e: EstadoAsistente): { mal: string; bien: string } | null {
+  return fichasDe(temasDetectados(e))[0]?.ejemplo ?? null;
+}
+
 /** Texto del problema armado con el motivo, lo que está pasando y el impacto. */
 export function componerMotivo(e: EstadoAsistente): string {
   const m = MOTIVOS.find((x) => x.k === e.r.motivo);
   if (!m) return "";
   const objeto = t(e.titulo) ? ` (${t(e.titulo)})` : "";
-  const sit = situacionesElegidas(e);
+  // Solo las situaciones que siguen correspondiendo al tipo de compra (si cambió el tema, las anteriores no se arrastran)
+  const disponibles = new Set(situacionesDisponibles(e, m.k));
+  const sit = situacionesElegidas(e).filter((x) => disponibles.has(x));
   const partes = [`${m.frase}${objeto}${sit.length ? `: ${unir(sit)}` : ""}.`];
   if (t(e.r.motivo_impacto)) partes.push(`Si no se atiende, ${t(e.r.motivo_impacto)}.`);
   return partes.join(" ");
@@ -103,6 +118,13 @@ export function requisitosMinimos(e: EstadoAsistente, documentos: string[] = [])
   if (e.necesidad_tipo === "PRODUCTO" && !/garant/i.test(`${e.caracteristicas} ${e.criterios_aceptacion}`) && !recomendaciones.some((r) => /garant/i.test(r)))
     recomendaciones.push("Indica la garantía mínima que se exige al proveedor.");
   if (!t(e.usuarios) && ["PRODUCTO", "SERVICIO"].includes(e.necesidad_tipo)) recomendaciones.push("Indica quién lo usará: ayuda a dimensionar la compra.");
+  // Buenas prácticas para especificar (guías de compras públicas y corporativas)
+  if (CON_VOLUMEN.has(e.necesidad_tipo) && !/(horario|hora|frecuen|respuesta|diari|seman|mensual|trimestral)/i.test(`${e.caracteristicas} ${e.r.alcance ?? ""} ${e.criterios_aceptacion}`))
+    recomendaciones.push("Define el nivel de servicio: horario, frecuencia y tiempo de respuesta ante problemas; así se puede medir y exigir al proveedor.");
+  if (e.necesidad_tipo === "SERVICIO" && !t(e.r.duracion)) recomendaciones.push("Indica por cuánto tiempo se necesita el servicio: cambia el precio y el tipo de contrato.");
+  if (e.r.modelo_referencia && !e.acepta_equivalentes) recomendaciones.push("Si mencionas una marca o modelo, acepta equivalentes: más proveedores podrán ofertar y suele bajar el precio.");
+  if (/(instal|armado|montaje)/i.test(e.caracteristicas) && !/(retiro|escombro|limpi)/i.test(`${e.caracteristicas} ${e.r.alcance ?? ""} ${e.criterios_aceptacion}`) && fichas.some((f) => f.alcance))
+    recomendaciones.push("Indica si el proveedor debe retirar lo anterior y dejar el área limpia al terminar.");
   const completos = secciones.filter((x) => x.valor).length;
   return { secciones, recomendaciones, completos };
 }

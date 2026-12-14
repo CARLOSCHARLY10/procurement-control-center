@@ -215,6 +215,31 @@ export function sugerirPregunta(id: string, e: EstadoAsistente, ctx: ContextoAut
       return { modo: "reemplazar", opciones: ["Lunes a viernes de 8:00 a 17:00", "Lunes a sábado", "24 horas, todos los días", "Fines de semana", "Fuera del horario laboral"] };
     case "norma":
       return { modo: "reemplazar", opciones: ["No requiere una norma específica", "Norma INEN aplicable", "Certificación ISO del proveedor"] };
+    case "ambiente_clima":
+      return { modo: "reemplazar", opciones: unicas([ubic ? `${ubic}` : "", "Sala de reuniones de 30 m²", "Oficina abierta de 80 m²", "Cuarto de servidores", "Bodega"], 5) };
+    case "lineas_telefonia":
+    case "puntos_red":
+    case "personas_cafeteria":
+    case "viajeros":
+      return { modo: "reemplazar", opciones: unicas([...numerosMencionados(e.usuarios, e.items[0]?.cantidad, e.problema, e.titulo), "1", "5", "10", "20", "50"], 6) };
+    case "personas_uniforme":
+      return { modo: "reemplazar", opciones: unicas([...numerosMencionados(e.usuarios, e.problema).map((n) => `${n} personas, 3 mudas cada una`), "Según la lista de tallas que adjunto", "10 personas, 2 mudas cada una"], 4) };
+    case "ruta_viaje":
+      return { modo: "reemplazar", opciones: unicas([ubic ? `Desde ${ubic}` : "", "Ida y vuelta, fechas en la agenda que adjunto", "Solo ida"], 3) };
+    case "origen_destino":
+      return { modo: "reemplazar", opciones: unicas([ubic ? `Desde ${ubic}` : "", "Entre la oficina matriz y las sucursales", "Dentro de la ciudad", "A nivel nacional"], 4) };
+    case "uso_herramienta":
+      return { modo: "reemplazar", opciones: ["Trabajos diarios del equipo de mantenimiento", "Trabajos ocasionales", "Trabajos en altura", "Uso en bodega"] };
+    case "potencia":
+      return { modo: "reemplazar", opciones: ["La debe calcular el proveedor en la visita técnica", "Igual a la del equipo actual (adjunto foto de la placa)"] };
+    case "bienes_asegurados":
+      return { modo: "reemplazar", opciones: ["Los mismos de la póliza vigente (la adjunto)", "Lista de bienes que adjunto en la etapa 6", "Todos los colaboradores"] };
+    case "personas_salud":
+      return { modo: "reemplazar", opciones: unicas([...numerosMencionados(e.usuarios, e.problema).map((n) => `${n} colaboradores`), "Todos los colaboradores de la sede", "Según la lista que adjunto"], 4) };
+    case "superficie_plagas":
+      return { modo: "reemplazar", opciones: unicas([ubic ? `Todo ${ubic}` : "", "Bodega y oficinas", "Cocina y comedor", "Áreas externas"], 4) };
+    case "sala_audiovisual":
+      return { modo: "reemplazar", opciones: unicas([ubic ? `${ubic}` : "", "Sala de reuniones para 8 personas", "Sala de directorio para 14 personas", "Auditorio"], 4) };
     default:
       return null;
   }
