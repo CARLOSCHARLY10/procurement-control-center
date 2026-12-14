@@ -176,11 +176,21 @@ Para cada tema:
 
 **Cómo lo amplía Compras:** agregar o editar una entrada de `CONOCIMIENTO` con el `id` del tema (o crear el tema en `TEMAS` con su patrón de palabras). Las pruebas `conocimiento.test.ts` verifican que cada tema tenga su ficha, que no haya opciones vacías ni repetidas, que no haya precios, que una opción no active otro tema por error y que las características armadas pasen la revisión de claridad.
 
+### Necesidad clara como especialista de Compras (14/12/2026, sin IA)
+
+- **Motivo de la compra:** en «¿Qué problema o necesidad buscas resolver?» el solicitante elige por qué lo necesita (reemplazo, crecimiento, norma, consumo, continuidad de un servicio, mejora o proyecto), qué está pasando (varias opciones) y qué pasa si no se compra. Con eso se arma el texto del problema, que sigue siendo editable (`src/lib/asistente/especialista.ts`).
+- **Requisitos mínimos:** al final de la etapa 2 y en el resumen se muestra la necesidad ordenada como lo haría un comprador: qué se requiere y cuánto, por qué, para qué y quién lo usará, requisitos técnicos mínimos, alcance (servicios), entrega, cómo se recibirá conforme y documentos de respaldo. Lo que falta aparece como «Pendiente de confirmar», junto con lo que un especialista también definiría, por ejemplo los atributos técnicos del tema que aún no se eligieron o la garantía. No se inventan valores.
+- **Cantidad en todos los caminos:**
+  - Producto, cotización de precios y «otro»: lista de ítems con cantidad obligatoria y precio por ítem en el presupuesto. Un borrador anterior con un monto global lo conserva.
+  - Servicio y renovación: «¿Qué cantidad o volumen se necesita?» es obligatorio (número y medida: equipos, personas, m², visitas…, sugerida según el tema). En un proyecto es opcional.
+  - En todos los casos la cantidad va a la descripción, a la línea de la solicitud y al informe por correo.
+- Sin cambios de base de datos: el volumen y el motivo se guardan en las respuestas del asistente.
+
 ## 7. Pruebas
 
 - Base de datos (pgTAP): 314 de 314 (11 nuevas de correos).
-- Motor, calidad de textos, bloqueo por etapa y correo (Vitest): 111 de 111 (`npm test`).
-- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 16 de 16 de frases rápidas, cantidad, autocompletado y «No lo sé» en datos esenciales + 9 de 9 de ayuda técnica por tema.
+- Motor, calidad de textos, bloqueo por etapa y correo (Vitest): 122 de 122 (`npm test`).
+- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 16 de 16 de frases rápidas, cantidad, autocompletado y «No lo sé» en datos esenciales + 9 de 9 de ayuda técnica por tema + 12 de 12 de motivo, requisitos mínimos y cantidad en todos los caminos.
 - `npm run lint` y `npm run build` sin errores.
 
 ## 8. Pendientes

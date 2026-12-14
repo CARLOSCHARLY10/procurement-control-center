@@ -3,7 +3,7 @@
  * (sin agregar datos) y se usa tanto en la vista previa como en el correo que se envía.
  */
 import { NOMBRE_APOYO, NOMBRE_NECESIDAD, OPCIONES_DISPONIBILIDAD, OPCIONES_PLANIFICACION, OPCIONES_VALOR } from "./catalogo";
-import { componerImpacto, componerJustificacion, generarDescripcion, nombreAprobacionUrgencia, pendientesDeConfirmar, type EstadoAsistente } from "./motor";
+import { componerImpacto, componerJustificacion, generarDescripcion, nombreAprobacionUrgencia, pendientesDeConfirmar, textoCantidad, type EstadoAsistente } from "./motor";
 
 export const MAX_CORREOS = 10;
 const CORREO = /^[^\s@<>(),;:"']+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i;
@@ -46,6 +46,7 @@ export function filasInforme(e: EstadoAsistente, c: ContextoInforme): [string, s
     ["Solicitante", `${c.solicitante}${c.area ? ` · ${c.area}` : ""}`],
     ["Necesidad", e.necesidad_tipo ? NOMBRE_NECESIDAD[e.necesidad_tipo] : P],
     ["Qué se necesita", e.titulo.trim() || P],
+    ["Cantidad", textoCantidad(e) ?? P],
     ["Categoría", c.categoria ?? P],
     ["Tipo de compra", { RECURRENTE: "Compra recurrente", NO_RECURRENTE: "Compra no recurrente", PROYECTO_INVERSION: "Proyecto / inversión", "": P }[e.tipo_compra]],
   ];

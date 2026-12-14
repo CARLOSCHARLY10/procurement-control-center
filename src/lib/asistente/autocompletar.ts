@@ -8,7 +8,7 @@
  */
 import { MULETILLAS, UNIDADES } from "./catalogo";
 import { temasDetectados, type EstadoAsistente } from "./motor";
-import { fichasDe } from "./conocimiento";
+import { fichasDe, MEDIDAS_GENERALES } from "./conocimiento";
 
 /** Lo que el asistente sabe del solicitante además de sus respuestas actuales. */
 export type ContextoAutocompletar = {
@@ -87,6 +87,11 @@ export function sugerirUsuarios(e: EstadoAsistente, ctx: ContextoAutocompletar =
 export function sugerirCantidad(e: EstadoAsistente): string[] {
   const mencionados = numerosMencionados(e.usuarios, e.r.usuarios_licencia, e.r.participantes, e.titulo, e.problema, e.uso);
   return unicas([...mencionados, ...MULETILLAS.cantidades], 8);
+}
+
+/** Cómo se mide el servicio: según el tema detectado. */
+export function sugerirMedida(e: EstadoAsistente): string[] {
+  return unicas([...fichasDe(temasDetectados(e)).flatMap((f) => f.medidas ?? []), ...MEDIDAS_GENERALES], 7);
 }
 
 /** Unidad: según lo que está comprando. */
