@@ -27,7 +27,8 @@ describe("preguntas condicionales", () => {
   });
   it("detecta temas sin inventar datos", () => {
     expect(temasDetectados(e({ titulo: "Remodelación de la sala de reuniones" })).map((x) => x.id)).toContain("obra");
-    expect(temasDetectados(e({ titulo: "Café para la oficina" }))).toEqual([]);
+    expect(temasDetectados(e({ titulo: "Café para la oficina" })).map((x) => x.id)).toEqual(["cafeteria"]);
+    expect(temasDetectados(e({ titulo: "Plantas decorativas para la recepción" }))).toEqual([]);
   });
 });
 

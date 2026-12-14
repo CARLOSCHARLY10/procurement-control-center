@@ -35,11 +35,17 @@ export type FichaTema = {
   alcance?: string[];
   criterios: string[];
   adjuntos: string[];
+  /** Ejemplo de una necesidad mal y bien explicada para este tema. */
+  ejemplo: { mal: string; bien: string };
+  /** Situaciones propias del tema para cada motivo de compra (se suman a las generales). */
+  situaciones?: Partial<Record<"REPOSICION" | "CRECIMIENTO" | "NORMATIVA" | "CONSUMO" | "CONTRATO" | "MEJORA" | "PROYECTO", string[]>>;
 };
 
 export const CONOCIMIENTO: FichaTema[] = [
   {
     tema: "computadoras",
+    ejemplo: { mal: "Necesitamos computadoras.", bien: "Necesitamos 10 laptops para los asesores comerciales que trabajan en campo: los equipos actuales tienen más de 6 años y se bloquean con el sistema de pedidos." },
+    situaciones: { REPOSICION: ["los equipos se bloquean con el sistema", "la batería ya no dura la jornada"], CRECIMIENTO: ["el personal nuevo no tiene equipo asignado"] },
     medidas: ["equipos", "usuarios"],
     atributos: [
       { nombre: "Uso principal", opciones: ["Ofimática y correo", "Diseño o ingeniería", "Análisis de datos", "Trabajo en campo"], ayuda: "Define la potencia necesaria." },
@@ -57,6 +63,8 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "mantenimiento",
+    ejemplo: { mal: "Contratar mantenimiento.", bien: "Mantenimiento preventivo trimestral de 4 equipos de aire acondicionado de la oficina matriz durante 12 meses, con informe técnico por visita." },
+    situaciones: { REPOSICION: ["el equipo falló y está fuera de servicio"], CONTRATO: ["el plan de mantenimiento anual lo exige"] },
     medidas: ["equipos", "visitas", "instalaciones"],
     atributos: [
       { nombre: "Tipo de mantenimiento", opciones: ["Preventivo", "Correctivo", "Integral (preventivo y correctivo)"] },
@@ -73,6 +81,8 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "impresion",
+    ejemplo: { mal: "Tóner.", bien: "Reponer 6 tóner negros de alto rendimiento para las 3 impresoras del área de facturación; el stock actual alcanza para 1 semana." },
+    situaciones: { CONSUMO: ["las impresoras están sin tóner", "se imprime facturación todos los días"] },
     medidas: ["impresoras", "equipos"],
     atributos: [
       { nombre: "Tipo", opciones: ["Tóner original", "Tóner compatible", "Cartucho de tinta"] },
@@ -85,6 +95,8 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "mobiliario",
+    ejemplo: { mal: "Necesitamos sillas.", bien: "Necesitamos 12 sillas operativas ergonómicas para el call center: las actuales están rotas y el personal reporta dolor de espalda." },
+    situaciones: { REPOSICION: ["los muebles están rotos o inestables", "el personal reporta molestias por falta de ergonomía"], CRECIMIENTO: ["se habilitaron nuevos puestos de trabajo"], NORMATIVA: ["lo pidió el área de Seguridad y Salud Ocupacional"] },
     medidas: ["puestos de trabajo", "ambientes"],
     atributos: [
       { nombre: "Tipo", opciones: ["Silla operativa", "Silla ejecutiva", "Escritorio", "Archivador", "Estantería"] },
@@ -100,6 +112,8 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "software",
+    ejemplo: { mal: "Licencias.", bien: "Renovar 25 licencias de la herramienta de diseño para el área de Marketing por 12 meses; vencen el 31/03 y sin ellas no se pueden editar los archivos." },
+    situaciones: { CONTRATO: ["las licencias vencen pronto"], MEJORA: ["el proceso se hace a mano en hojas de cálculo"] },
     medidas: ["usuarios", "licencias"],
     atributos: [
       { nombre: "Modalidad", opciones: ["Suscripción anual", "Licencia perpetua", "Software como servicio (en la nube)"] },
@@ -115,6 +129,8 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "limpieza",
+    ejemplo: { mal: "Servicio de limpieza.", bien: "Servicio de limpieza diaria de 3 pisos de oficinas (800 m²) de lunes a viernes, con insumos incluidos, durante 12 meses." },
+    situaciones: { CONTRATO: ["el contrato de limpieza vence pronto"], NORMATIVA: ["lo exige el control sanitario"] },
     medidas: ["m²", "personas", "ambientes"],
     atributos: [
       { nombre: "Frecuencia", opciones: ["Diaria", "Tres veces por semana", "Semanal"] },
@@ -130,6 +146,8 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "seguridad",
+    ejemplo: { mal: "Guantes.", bien: "Necesitamos 200 pares de guantes de nitrilo talla M y L para el personal de bodega, con certificado de la norma aplicable; el stock se agota esta semana." },
+    situaciones: { NORMATIVA: ["lo exige el reglamento de seguridad y salud", "fue una observación de la inspección de seguridad"], CONSUMO: ["el equipo de protección se reemplaza cada mes"] },
     medidas: ["puestos de guardia", "cámaras", "personas"],
     atributos: [
       { nombre: "Tipo", opciones: ["Guardia de seguridad", "Cámaras de videovigilancia", "Equipo de protección personal", "Extintores"] },
@@ -143,6 +161,8 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "capacitacion",
+    ejemplo: { mal: "Curso para el personal.", bien: "Capacitación presencial de 16 horas en atención al cliente para 25 asesores, con evaluación y certificado de aprobación, en marzo." },
+    situaciones: { MEJORA: ["hay quejas de clientes por la atención", "el personal no domina la herramienta"], NORMATIVA: ["la capacitación es obligatoria por norma"], CRECIMIENTO: ["ingresó personal que requiere inducción"] },
     medidas: ["participantes", "horas", "cursos"],
     atributos: [
       { nombre: "Modalidad", opciones: ["Presencial", "Virtual", "Mixta"] },
@@ -158,6 +178,8 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "obra",
+    ejemplo: { mal: "Arreglar la oficina.", bien: "Adecuación de 60 m² de la planta baja con divisiones de oficina para 8 puestos de trabajo, con materiales incluidos y entrega con acta." },
+    situaciones: { CRECIMIENTO: ["el espacio actual no alcanza para el personal"], NORMATIVA: ["lo exige la inspección municipal o de bomberos"] },
     medidas: ["m²", "ambientes", "metros lineales"],
     atributos: [
       { nombre: "Tipo de trabajo", opciones: ["Remodelación", "Instalación eléctrica", "Pintura", "Divisiones de oficina", "Obra civil"] },
@@ -173,6 +195,8 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "vehiculos",
+    ejemplo: { mal: "Un carro.", bien: "Alquiler de 1 camioneta doble cabina con conductor por 6 meses para la ruta Guayaquil–Machala, 5 días a la semana." },
+    situaciones: { REPOSICION: ["el vehículo actual tiene muchas fallas"], CRECIMIENTO: ["se abrió una nueva ruta de distribución"] },
     medidas: ["vehículos", "viajes", "rutas"],
     atributos: [
       { nombre: "Modalidad", opciones: ["Compra", "Alquiler", "Servicio de transporte"] },
@@ -188,6 +212,8 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "utiles",
+    ejemplo: { mal: "Útiles.", bien: "Reponer 40 resmas de papel A4 y 2 cajas de esferos azules para el trimestre, según el consumo de los últimos 3 meses." },
+    situaciones: { CONSUMO: ["se acabaron los útiles del trimestre"] },
     medidas: ["personas", "áreas"],
     atributos: [
       { nombre: "Tipo", opciones: ["Papel", "Esferos y lápices", "Carpetas y archivo", "Útiles de oficina varios"] },
@@ -201,6 +227,8 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "eventos",
+    ejemplo: { mal: "Evento.", bien: "Coffee break para 60 asistentes al evento de lanzamiento del 15/04, de 9:00 a 12:00 en nuestras instalaciones." },
+    situaciones: { PROYECTO: ["es parte del plan de eventos del año"] },
     medidas: ["asistentes", "eventos", "porciones"],
     atributos: [
       { nombre: "Tipo de evento", opciones: ["Reunión de trabajo", "Evento formativo", "Evento con clientes", "Celebración interna"] },
@@ -216,6 +244,8 @@ export const CONOCIMIENTO: FichaTema[] = [
   },
   {
     tema: "consultoria",
+    ejemplo: { mal: "Una consultoría.", bien: "Consultoría de 3 meses para levantar y rediseñar el proceso de despacho, con diagnóstico, propuesta de mejora e informe final." },
+    situaciones: { MEJORA: ["no hay conocimiento interno para resolverlo"], NORMATIVA: ["se requiere una opinión independiente"] },
     medidas: ["meses", "horas", "entregables"],
     atributos: [
       { nombre: "Tipo", opciones: ["Diagnóstico", "Diseño de procesos", "Auditoría", "Acompañamiento en la implementación"] },
@@ -227,6 +257,231 @@ export const CONOCIMIENTO: FichaTema[] = [
     alcance: ["Levantamiento de información", "Diagnóstico de la situación actual", "Propuesta de mejoras", "Plan de implementación", "Informe final y presentación de resultados"],
     criterios: ["Entregables según el cronograma acordado", "Informe final aprobado por el área", "Presentación de resultados"],
     adjuntos: ["Términos de referencia", "Información de la situación actual"],
+  },
+  {
+    tema: "climatizacion",
+    ejemplo: { mal: "Aire acondicionado.", bien: "Suministro e instalación de 2 equipos de aire acondicionado tipo split inverter para la sala de reuniones de 30 m² (12 personas), con garantía y mantenimiento del primer año." },
+    situaciones: { REPOSICION: ["el equipo actual no enfría", "el equipo usa un refrigerante que ya no se fabrica"], MEJORA: ["el ambiente es muy caluroso y afecta el trabajo"] },
+    medidas: ["equipos", "ambientes", "m²"],
+    atributos: [
+      { nombre: "Tipo de equipo", opciones: ["Split de pared", "Piso techo", "Cassette", "Ventilación o extracción"] },
+      { nombre: "Capacidad", opciones: ["12.000 BTU", "18.000 BTU", "24.000 BTU", "36.000 BTU o más"], ayuda: "Como referencia, unos 600 BTU por m² en clima cálido; el proveedor debe confirmarlo." },
+      { nombre: "Tecnología", opciones: ["Inverter (ahorro de energía)", "Convencional"] },
+      { nombre: "Voltaje", opciones: ["110 V", "220 V"] },
+      { nombre: "Instalación", opciones: ["Incluye instalación y materiales", "Solo suministro"] },
+      { nombre: "Garantía", opciones: ["1 año", "3 años en el compresor", "5 años en el compresor"] },
+    ],
+    unidades: ["UND", "SERV"],
+    alcance: ["Visita técnica para confirmar la capacidad", "Suministro e instalación del equipo", "Retiro del equipo anterior", "Pruebas de funcionamiento", "Capacitación básica de uso"],
+    criterios: ["Equipo nuevo con la capacidad solicitada", "Instalación probada y funcionando", "Certificado de garantía", "Área limpia al terminar"],
+    adjuntos: ["Fotos y medidas del ambiente", "Foto de la placa del equipo actual", "Plano del lugar"],
+  },
+  {
+    tema: "telefonia",
+    ejemplo: { mal: "Celulares.", bien: "Plan corporativo de 30 líneas móviles con datos ilimitados y 15 equipos de gama media para el equipo de ventas, por 24 meses." },
+    situaciones: { CRECIMIENTO: ["el personal nuevo no tiene línea"], CONTRATO: ["el plan actual vence pronto"], REPOSICION: ["los equipos ya no reciben actualizaciones"] },
+    medidas: ["líneas", "equipos", "usuarios"],
+    atributos: [
+      { nombre: "Necesidad", opciones: ["Solo equipos", "Solo plan de servicio", "Equipos y plan"] },
+      { nombre: "Gama del equipo", opciones: ["Gama básica", "Gama media", "Gama alta"] },
+      { nombre: "Datos móviles", opciones: ["5 GB", "15 GB", "Ilimitados"] },
+      { nombre: "Plazo del plan", opciones: ["12 meses", "24 meses", "Sin plazo forzoso"] },
+      { nombre: "Cobertura", opciones: ["Nacional", "Con roaming internacional"] },
+    ],
+    unidades: ["UND", "MES"],
+    alcance: ["Activación de las líneas", "Portabilidad de los números actuales", "Entrega de los equipos configurados", "Soporte técnico durante el plan"],
+    criterios: ["Líneas activas a nombre de la empresa", "Equipos nuevos y liberados", "Factura detallada por línea"],
+    adjuntos: ["Lista de usuarios y números actuales", "Factura del consumo actual"],
+  },
+  {
+    tema: "redes",
+    ejemplo: { mal: "Internet.", bien: "Enlace de internet dedicado de 100 Mbps simétricos para la sucursal Norte, con disponibilidad del 99,5 % y atención de fallas en 4 horas, por 12 meses." },
+    situaciones: { REPOSICION: ["la conexión se cae con frecuencia", "los equipos de red ya no tienen soporte"], CRECIMIENTO: ["se abrió una nueva oficina", "aumentaron los usuarios conectados"] },
+    medidas: ["puntos de red", "usuarios", "sedes"],
+    atributos: [
+      { nombre: "Tipo", opciones: ["Enlace dedicado", "Red inalámbrica", "Cableado estructurado", "Equipos de red"] },
+      { nombre: "Velocidad", opciones: ["50 Mbps", "100 Mbps", "300 Mbps", "1 Gbps"] },
+      { nombre: "Disponibilidad garantizada", opciones: ["99 %", "99,5 %", "99,9 %"], ayuda: "Es el nivel de servicio (SLA): el tiempo mínimo que el servicio debe estar funcionando." },
+      { nombre: "Atención de fallas", opciones: ["4 horas", "8 horas", "24 horas"] },
+      { nombre: "Categoría del cableado", opciones: ["Categoría 6", "Categoría 6A", "Fibra óptica"] },
+    ],
+    unidades: ["SERV", "MES", "UND", "METRO"],
+    alcance: ["Levantamiento del sitio", "Instalación y configuración", "Certificación de los puntos instalados", "Documentación de la red", "Soporte durante la vigencia"],
+    criterios: ["Velocidad medida igual o mayor a la contratada", "Puntos certificados con su reporte", "Configuración revisada por el área de Sistemas / TI"],
+    adjuntos: ["Plano del sitio", "Requisitos del área de Sistemas / TI", "Factura del servicio actual"],
+  },
+  {
+    tema: "uniformes",
+    ejemplo: { mal: "Uniformes.", bien: "Dotación de 3 mudas de uniforme (camisa y pantalón) con logotipo bordado para 40 operarios, según la lista de tallas adjunta." },
+    situaciones: { REPOSICION: ["las prendas están desgastadas"], CRECIMIENTO: ["ingresó personal nuevo"], NORMATIVA: ["la dotación es obligatoria por ley o contrato"] },
+    medidas: ["personas", "prendas", "mudas"],
+    atributos: [
+      { nombre: "Prendas", opciones: ["Camisa y pantalón", "Camiseta tipo polo", "Overol", "Chaleco reflectivo", "Calzado de trabajo"] },
+      { nombre: "Tela", opciones: ["Algodón", "Mezcla algodón y poliéster", "Tela antifluido"] },
+      { nombre: "Personalización", opciones: ["Logotipo bordado", "Logotipo estampado", "Sin logotipo"] },
+      { nombre: "Tallas", opciones: ["Según la lista adjunta", "Toma de medidas por el proveedor"] },
+      { nombre: "Mudas por persona", opciones: ["2", "3", "4"] },
+    ],
+    unidades: ["UND", "JUEGO", "PAR"],
+    criterios: ["Prendas según la muestra aprobada", "Tallas y cantidades según la lista", "Logotipo según el manual de marca", "Costuras y acabados sin defectos"],
+    adjuntos: ["Lista de tallas por persona", "Logotipo en alta calidad", "Foto de la prenda actual"],
+  },
+  {
+    tema: "cafeteria",
+    ejemplo: { mal: "Café.", bien: "Reponer café, azúcar y vasos para 80 personas durante el mes, según el consumo de los últimos 3 meses, con entrega en la oficina matriz." },
+    situaciones: { CONSUMO: ["se acabaron los insumos de cafetería", "el consumo aumentó"] },
+    medidas: ["personas", "meses"],
+    atributos: [
+      { nombre: "Producto", opciones: ["Café", "Agua en botellón", "Azúcar y endulzantes", "Vasos y descartables", "Té e infusiones"] },
+      { nombre: "Presentación", opciones: ["Funda", "Caja", "Botellón de 20 litros", "Sobres individuales"] },
+      { nombre: "Frecuencia de entrega", opciones: ["Semanal", "Quincenal", "Mensual"] },
+      { nombre: "Dispensador", opciones: ["Incluye dispensador en comodato", "No requiere dispensador"] },
+    ],
+    unidades: ["CAJA", "PAQUETE", "UND", "KG"],
+    criterios: ["Productos con registro sanitario vigente", "Fecha de caducidad de al menos 6 meses", "Cantidades completas según el pedido"],
+    adjuntos: ["Consumo de los últimos meses", "Número de personas por sede"],
+  },
+  {
+    tema: "viajes",
+    ejemplo: { mal: "Pasajes.", bien: "Pasajes aéreos Guayaquil–Quito ida y vuelta para 3 personas (10/03 al 12/03) y hospedaje de 2 noches cerca del cliente, para la reunión de cierre del proyecto." },
+    situaciones: { PROYECTO: ["la visita al cliente ya está agendada"], NORMATIVA: ["lo exige la auditoría o la autoridad en sitio"] },
+    medidas: ["personas", "noches", "tramos"],
+    atributos: [
+      { nombre: "Servicio", opciones: ["Pasaje aéreo", "Hospedaje", "Pasaje y hospedaje", "Bus interprovincial"] },
+      { nombre: "Clase", opciones: ["Económica", "Económica con equipaje", "Según la política de viajes"] },
+      { nombre: "Flexibilidad", opciones: ["Tarifa con cambios", "Tarifa sin cambios"] },
+      { nombre: "Hospedaje", opciones: ["Con desayuno", "Cerca del lugar de la reunión", "Según la política de viajes"] },
+    ],
+    unidades: ["UND", "SERV"],
+    criterios: ["Reserva confirmada a nombre de los viajeros", "Fechas y horarios según lo solicitado", "Factura a nombre de la empresa"],
+    adjuntos: ["Agenda o invitación", "Datos de los viajeros"],
+  },
+  {
+    tema: "mensajeria",
+    ejemplo: { mal: "Mudanza.", bien: "Mudanza de 25 puestos de trabajo y el archivo de la oficina centro a la nueva sede norte, un sábado, con embalaje, seguro de carga y armado." },
+    situaciones: { PROYECTO: ["la oficina se cambia de sede"], CONSUMO: ["los envíos son diarios"] },
+    medidas: ["envíos", "viajes", "m³"],
+    atributos: [
+      { nombre: "Servicio", opciones: ["Envío de documentos", "Envío de paquetes", "Mudanza de oficina"] },
+      { nombre: "Cobertura", opciones: ["Local", "Nacional", "Internacional"] },
+      { nombre: "Tiempo de entrega", opciones: ["Mismo día", "24 horas", "48 a 72 horas"] },
+      { nombre: "Seguro de la carga", opciones: ["Incluido", "No requerido"] },
+      { nombre: "Embalaje", opciones: ["Incluido", "Lo hace la empresa"] },
+    ],
+    unidades: ["SERV", "UND", "MES"],
+    alcance: ["Retiro en el origen", "Embalaje y etiquetado", "Transporte y entrega con constancia", "Seguimiento de cada envío", "Armado en el destino (mudanzas)"],
+    criterios: ["Entregas con constancia firmada o guía", "Sin daños ni faltantes", "Tiempo de entrega cumplido"],
+    adjuntos: ["Lista de envíos o inventario a trasladar", "Direcciones de origen y destino"],
+  },
+  {
+    tema: "publicidad",
+    ejemplo: { mal: "Material publicitario.", bien: "Impresión de 2.000 volantes A5 a color y 2 roll ups de 80 x 200 cm para la campaña de abril, con el arte adjunto y prueba de color antes de imprimir." },
+    situaciones: { PROYECTO: ["es parte de una campaña aprobada"], CONSUMO: ["el material actual se terminó"] },
+    medidas: ["unidades", "piezas"],
+    atributos: [
+      { nombre: "Pieza", opciones: ["Volantes", "Roll up o banner", "Tarjetas de presentación", "Artículos promocionales", "Señalética"] },
+      { nombre: "Formato", opciones: ["A4", "A5", "80 x 200 cm", "Según el arte"] },
+      { nombre: "Acabado", opciones: ["Full color", "Laminado mate", "Laminado brillante"] },
+      { nombre: "Diseño", opciones: ["El arte lo entrega la empresa", "Diseño a cargo del proveedor"] },
+      { nombre: "Prueba previa", opciones: ["Muestra física antes de producir", "Prueba digital"] },
+    ],
+    unidades: ["UND", "PAQUETE", "SERV"],
+    criterios: ["Muestra aprobada por el área de Marketing", "Colores y logotipo según el manual de marca", "Cantidades completas y sin defectos"],
+    adjuntos: ["Arte final", "Manual de marca", "Foto de referencia"],
+  },
+  {
+    tema: "herramientas",
+    ejemplo: { mal: "Herramientas.", bien: "Taladro percutor de 1/2\" de uso profesional y un juego de llaves mixtas de 8 a 22 mm para el equipo de mantenimiento de planta, que trabaja a diario." },
+    situaciones: { REPOSICION: ["la herramienta actual se dañó", "se perdió o fue robada"], CRECIMIENTO: ["se sumó un nuevo técnico"] },
+    medidas: ["unidades", "juegos"],
+    atributos: [
+      { nombre: "Tipo", opciones: ["Herramienta eléctrica", "Herramienta manual", "Juego o kit", "Equipo de acceso en altura"] },
+      { nombre: "Uso", opciones: ["Uso profesional o industrial", "Uso liviano"] },
+      { nombre: "Alimentación", opciones: ["Inalámbrica con batería", "Con cable 110 V", "Con cable 220 V", "No aplica"] },
+      { nombre: "Garantía", opciones: ["6 meses", "1 año", "2 años"] },
+    ],
+    unidades: ["UND", "JUEGO", "KIT"],
+    criterios: ["Herramientas nuevas y completas", "Manual y garantía del fabricante", "Repuestos disponibles en el país"],
+    adjuntos: ["Foto de la herramienta actual", "Lista de piezas del juego"],
+  },
+  {
+    tema: "electricidad",
+    ejemplo: { mal: "Focos.", bien: "Reemplazar 40 luminarias de la bodega por paneles LED de 18 W luz fría, con instalación, para mejorar la iluminación y reducir el consumo de energía." },
+    situaciones: { REPOSICION: ["las luminarias están quemadas", "hay cortes de energía frecuentes"], MEJORA: ["se busca reducir el consumo de energía"], NORMATIVA: ["la iluminación no cumple el nivel exigido"] },
+    medidas: ["puntos de luz", "equipos", "m²"],
+    atributos: [
+      { nombre: "Equipo", opciones: ["Luminaria LED", "Panel LED", "UPS", "Generador", "Regulador de voltaje"] },
+      { nombre: "Tono de luz", opciones: ["Luz fría", "Luz neutra", "Luz cálida"] },
+      { nombre: "Capacidad", opciones: ["Según el cálculo del proveedor", "1 kVA", "3 kVA", "10 kVA o más"] },
+      { nombre: "Autonomía", opciones: ["10 minutos", "30 minutos", "1 hora"], ayuda: "Tiempo que el UPS sostiene los equipos sin energía." },
+      { nombre: "Instalación", opciones: ["Incluida", "Solo suministro"] },
+    ],
+    unidades: ["UND", "SERV"],
+    alcance: ["Visita técnica y cálculo de carga", "Suministro e instalación", "Pruebas de funcionamiento", "Retiro de los equipos reemplazados"],
+    criterios: ["Equipos nuevos con la capacidad indicada", "Instalación probada y funcionando", "Certificado de garantía"],
+    adjuntos: ["Fotos del lugar", "Plano eléctrico, si existe", "Lista de equipos a respaldar (UPS o generador)"],
+  },
+  {
+    tema: "seguros",
+    ejemplo: { mal: "Seguro.", bien: "Renovar la póliza de vehículos para los 12 vehículos de la flota por 12 meses desde el 01/05, con cobertura total, deducible definido y asistencia en carretera." },
+    situaciones: { CONTRATO: ["la póliza vigente vence pronto"], NORMATIVA: ["lo exige un contrato o una norma"], CRECIMIENTO: ["se incorporaron nuevos bienes o personas"] },
+    medidas: ["bienes", "personas", "vehículos"],
+    atributos: [
+      { nombre: "Ramo", opciones: ["Automotores", "Vida y asistencia médica", "Incendio y robo", "Responsabilidad civil", "Equipo electrónico"] },
+      { nombre: "Vigencia", opciones: ["12 meses", "24 meses"] },
+      { nombre: "Deducible", opciones: ["Según la póliza vigente", "Propuesta del corredor"] },
+      { nombre: "Servicios adicionales", opciones: ["Asistencia en carretera", "Red de clínicas y farmacias", "Atención 24 horas"] },
+    ],
+    unidades: ["SERV", "MES"],
+    criterios: ["Póliza emitida con las coberturas solicitadas", "Lista de bienes o personas asegurados completa", "Condiciones revisadas por el área Financiera"],
+    adjuntos: ["Póliza vigente", "Lista de bienes o personas a asegurar", "Siniestralidad de los últimos años, si existe"],
+  },
+  {
+    tema: "salud",
+    ejemplo: { mal: "Exámenes.", bien: "Exámenes médicos ocupacionales anuales para 150 colaboradores en 3 sedes, según la lista definida por el médico ocupacional, con informe consolidado." },
+    situaciones: { NORMATIVA: ["los exámenes ocupacionales son obligatorios cada año", "lo exige el reglamento de seguridad y salud"], CONSUMO: ["el botiquín está incompleto"] },
+    medidas: ["personas", "sedes", "botiquines"],
+    atributos: [
+      { nombre: "Servicio", opciones: ["Exámenes ocupacionales", "Botiquín y reposición", "Campaña de vacunación", "Brigada de primeros auxilios"] },
+      { nombre: "Lugar de atención", opciones: ["En nuestras instalaciones", "En el centro médico del proveedor"] },
+      { nombre: "Resultados", opciones: ["Informe individual confidencial", "Informe consolidado para la empresa"] },
+    ],
+    unidades: ["SERV", "UND", "KIT"],
+    criterios: ["Profesionales de salud con registro vigente", "Resultados entregados de forma confidencial", "Informe consolidado para Seguridad y Salud Ocupacional"],
+    adjuntos: ["Lista de exámenes del médico ocupacional", "Lista de colaboradores por sede"],
+  },
+  {
+    tema: "plagas",
+    ejemplo: { mal: "Fumigar.", bien: "Control de plagas mensual (roedores e insectos rastreros) en la bodega de 600 m² y las oficinas, durante 12 meses, con certificado por visita." },
+    situaciones: { NORMATIVA: ["lo exige el control sanitario o la auditoría"], REPOSICION: ["se detectó presencia de roedores o insectos"] },
+    medidas: ["m²", "visitas", "sedes"],
+    atributos: [
+      { nombre: "Tipo de control", opciones: ["Roedores", "Insectos rastreros", "Insectos voladores", "Termitas", "Integral"] },
+      { nombre: "Frecuencia", opciones: ["Una sola vez", "Mensual", "Trimestral"] },
+      { nombre: "Productos", opciones: ["Con registro sanitario vigente", "De baja toxicidad"] },
+      { nombre: "Horario de trabajo", opciones: ["Horario laboral", "Fuera del horario laboral", "Fines de semana"] },
+    ],
+    unidades: ["SERV", "MES"],
+    alcance: ["Inspección inicial", "Aplicación según el tipo de plaga", "Colocación y control de cebaderos", "Certificado de cada visita", "Informe con recomendaciones"],
+    criterios: ["Certificado de fumigación por visita", "Productos con registro sanitario", "Personal con equipo de protección"],
+    adjuntos: ["Plano o fotos de las áreas", "Último certificado de fumigación"],
+  },
+  {
+    tema: "audiovisual",
+    ejemplo: { mal: "Una pantalla.", bien: "Equipo de videoconferencia con cámara y micrófono de sala, y un televisor de 65 pulgadas, para la sala de directorio de 14 personas, con instalación y configuración." },
+    situaciones: { MEJORA: ["las reuniones remotas tienen mala calidad"], REPOSICION: ["el equipo actual dejó de funcionar"] },
+    medidas: ["salas", "equipos"],
+    atributos: [
+      { nombre: "Equipo", opciones: ["Televisor", "Pantalla interactiva", "Sistema de videoconferencia", "Sistema de proyección"] },
+      { nombre: "Tamaño", opciones: ["55 pulgadas", "65 pulgadas", "75 pulgadas o más"] },
+      { nombre: "Conectividad", opciones: ["HDMI y conexión inalámbrica", "Compatible con la plataforma de reuniones de la empresa"] },
+      { nombre: "Instalación", opciones: ["Incluye soporte de pared e instalación", "Solo suministro"] },
+      { nombre: "Garantía", opciones: ["1 año", "2 años", "3 años"] },
+    ],
+    unidades: ["UND", "JUEGO", "SERV"],
+    alcance: ["Visita técnica a la sala", "Instalación y cableado", "Configuración con la plataforma de reuniones", "Capacitación de uso"],
+    criterios: ["Equipos nuevos funcionando en la sala", "Prueba de videoconferencia exitosa", "Certificado de garantía"],
+    adjuntos: ["Fotos y medidas de la sala", "Requisitos del área de Sistemas / TI"],
   },
 ];
 

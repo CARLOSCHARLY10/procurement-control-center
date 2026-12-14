@@ -196,11 +196,22 @@ Para cada tema:
    - Si el solicitante respondió «La estoy gestionando», basta un documento de respaldo y la solicitud sigue el flujo normal de aprobaciones.
 - **Base de datos:** migración `20261214000013_urgente_aprobacion_correo.sql` (aditiva): amplía los tipos de documento, agrega `aprobacion_gerencia_requiere_verificar`, `aprobacion_gerencia_verificada_por` y `aprobacion_gerencia_verificada_en` a `solicitudes` (sin permiso de escritura para los usuarios), la función `solicitud_verificar_aprobacion` (solo Jefatura) y dos disparadores (envío urgente y paso a gestión). Las solicitudes ya enviadas no cambian: la exigencia solo se marca en los envíos nuevos.
 
+### Sugerencias que se actualizan y ayuda experta para más tipos de compra (14/12/2026, sin IA)
+
+- **Error corregido:** al cambiar el título (por ejemplo, de «Propuestas de capacitación» a sillas) o las opciones del motivo, el texto del problema se quedaba con los datos anteriores. Ahora todo cambio pasa por `reconciliar` (`src/lib/asistente/derivados.ts`): el problema, la justificación y el impacto de la urgencia se vuelven a armar mientras sean los que armó el asistente. Si el solicitante los escribió a mano no se tocan: aparece «¿Lo actualizo?» con la propuesta y los botones «Actualizar el texto» y «Mantener el mío».
+- **Restos de otro tema:** si las características o los criterios de aceptación tienen opciones elegidas para otro tipo de compra (por ejemplo «Modalidad: Presencial» de una capacitación), se avisa y se quitan con un clic.
+- **Ejemplo y situaciones según el tipo de compra:** el ejemplo de buena descripción y las opciones de «¿Qué está pasando?» corresponden al tema detectado. Las situaciones que ya no aplican no se arrastran al texto.
+- **14 tipos de compra nuevos** con preguntas, opciones técnicas, unidades, alcance, criterios de aceptación, documentos, ejemplo y autollenado: climatización, telefonía móvil, redes e internet, uniformes, cafetería y agua, viajes, mensajería y mudanzas, publicidad e imprenta, herramientas, iluminación y energía, seguros, salud ocupacional, control de plagas y equipos audiovisuales (27 en total).
+- **Recomendaciones de especialista** basadas en guías de especificación de compras: nivel de servicio medible (horario, frecuencia y tiempo de respuesta), duración del servicio, aceptar equivalentes cuando se menciona una marca y retiro de lo anterior y limpieza al instalar.
+- **Reconocimiento más preciso:** «cobranzas» ya no activa «obra», «recursos» no activa «curso», «distinta» no activa «tinta» y «convencional» no activa «eventos».
+- Fuentes consultadas para el contenido: guía de redacción de especificaciones del gobierno de Victoria (Australia), manual de fichas técnicas del SERCOP (Ecuador) y el manual de gestión de categorías indirectas de Umbrex. Son menús genéricos: sin marcas, precios ni proveedores.
+- Sin cambios de base de datos.
+
 ## 7. Pruebas
 
-- Base de datos (pgTAP): 327 de 327 (13 nuevas de compras urgentes: correo, aprobación clasificada y verificación).
-- Motor, calidad de textos, bloqueo por etapa y correo (Vitest): 129 de 129 (`npm test`).
-- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 16 de 16 de frases rápidas, cantidad, autocompletado y «No lo sé» en datos esenciales + 9 de 9 de ayuda técnica por tema + 12 de 12 de motivo, requisitos mínimos y cantidad en todos los caminos + 15 de 15 de las correcciones del documento de mejoras (texto sin sentido, correo obligatorio, aprobación clasificada y verificada por la Jefatura).
+- Base de datos (pgTAP): 327 de 327 (sin cambios en esta ronda).
+- Motor, calidad de textos, bloqueo por etapa, correo y textos derivados (Vitest): 138 de 138 (`npm test`).
+- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 16 de 16 de frases rápidas, cantidad, autocompletado y «No lo sé» en datos esenciales + 9 de 9 de ayuda técnica por tema + 12 de 12 de motivo, requisitos mínimos y cantidad en todos los caminos + 15 de 15 de las correcciones del documento de mejoras (texto sin sentido, correo obligatorio, aprobación clasificada y verificada por la Jefatura) + 14 de 14 de sugerencias que se actualizan y nuevos tipos de compra.
 - `npm run lint` y `npm run build` sin errores.
 
 ## 8. Pendientes
