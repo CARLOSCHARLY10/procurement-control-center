@@ -46,7 +46,15 @@ const EVASIVAS = new Set([
   "varios", "varias", "cosas", "algo", "otro", "otros", "otra", "etc", "lo necesario", "lo que sea", "cualquiera", "cualquier cosa",
   "urgente", "compra", "comprar", "servicio", "pendiente", "por definir", "ver adjunto", "ver anexo", "segun adjunto", "el que sea",
   "lo que haga falta", "lo indicado", "normal", "bueno", "de calidad", "buena calidad", "todo", "si aplica", "no aplica", "-", ".",
+  "no lo se", "no se todavia", "no lo se todavia", "no lo se aun", "no se aun", "ni idea", "no tengo idea", "desconozco", "no sabemos",
+  "no sabria", "por confirmar", "a definir", "no estoy seguro", "no estoy segura", "luego", "despues",
 ]);
+
+/**
+ * Campos de texto que admiten «No lo sé todavía» (quedan como pendientes que Compras ayuda a completar).
+ * Los demás son esenciales: título, problema, cantidad, alcance, urgencia… necesitan una respuesta real.
+ */
+export const CAMPOS_CON_NO_SE = new Set<string>(["caracteristicas", "ubicacion", "criterios_aceptacion", "r.fecha_vencimiento"]);
 
 /** Expresiones demasiado generales: no bloquean, pero se pide precisarlas. */
 const VAGAS: [RegExp, string][] = [
@@ -203,7 +211,9 @@ export function evaluarTexto(texto: string, campo: CampoTexto, necesidad: Necesi
   const n = norm(s).replace(/[.!?¡¿,;:]+/g, " ").replace(/\s+/g, " ").trim();
   if (EVASIVAS.has(n))
     return { ...base, nivel: "evasivo", puntaje: 5, bloquea: true,
-      mensaje: `«${s}» no le dice a Compras lo que necesitas. Escríbelo con tus palabras${obligatorio ? " o marca «No lo sé todavía»" : ""}.` };
+      mensaje: !obligatorio ? `«${s}» no le dice nada a Compras. Escríbelo con tus palabras o déjalo vacío.`
+        : CAMPOS_CON_NO_SE.has(campo) ? `«${s}» no le dice a Compras lo que necesitas. Escríbelo con tus palabras, elige una sugerencia o marca «No lo sé todavía».`
+        : `«${s}» no le dice a Compras lo que necesitas. Este dato es esencial y no puede quedar como «No lo sé»: elige una de las sugerencias de un clic (+ …) o escríbelo con tus palabras.` };
 
   const ilegible = diagnosticoLegibilidad(s);
   if (ilegible)

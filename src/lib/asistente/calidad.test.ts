@@ -193,3 +193,22 @@ describe("cantidad y alcance obligatorios", () => {
     expect(bloqueosDelPaso(s, "2026-12-14", 2).some((b) => b.campo === "r.alcance")).toBe(true);
   });
 });
+
+describe("«No lo sé» solo donde tiene sentido", () => {
+  it("en el título no ofrece «No lo sé todavía»: pide una respuesta real y apunta a las sugerencias", () => {
+    const c = evaluarTexto("no se", "titulo", "ESTUDIO_MERCADO");
+    expect(c.bloquea).toBe(true);
+    expect(c.mensaje).not.toMatch(/marca «No lo sé todavía»/);
+    expect(c.mensaje).toMatch(/esencial/);
+    expect(c.mensaje).toMatch(/sugerencias/);
+  });
+  it("tampoco en el problema", () => {
+    expect(evaluarTexto("ni idea", "problema").mensaje).toMatch(/no puede quedar como «No lo sé»/);
+  });
+  it("en características sí se puede marcar «No lo sé todavía»", () => {
+    expect(evaluarTexto("no lo sé", "caracteristicas").mensaje).toMatch(/marca «No lo sé todavía»/);
+  });
+  it("detecta más formas de decir que no sabe", () => {
+    for (const x of ["No lo sé todavía", "ni idea", "desconozco", "por confirmar"]) expect(evaluarTexto(x, "titulo").nivel).toBe("evasivo");
+  });
+});
