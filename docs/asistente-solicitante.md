@@ -159,11 +159,17 @@ Por decisión del usuario, por ahora no se incorpora IA: el ayudante de compras 
 - **Presupuesto y fechas:** fechas rápidas desde la fecha mínima, meses frecuentes, respaldo del monto y partida.
 - **Límites:** no se sugieren precios ni montos, ni proveedores que el solicitante no haya mencionado o usado, ni especificaciones técnicas ni aprobaciones.
 
+### «No lo sé» solo donde tiene sentido (14/12/2026)
+
+- Los datos esenciales (título, problema, cantidad, alcance, urgencia, fecha, categoría) no admiten «No lo sé». Si el solicitante escribe «no sé», «ni idea», «desconozco», «por confirmar», etc., el aviso le pide una respuesta real y lo dirige a las sugerencias de un clic.
+- «No lo sé todavía» se mantiene en características, ubicación, criterios de aceptación y vencimiento del contrato (`CAMPOS_CON_NO_SE` en `calidad.ts`), y en el presupuesto («No conozco el valor», «Todavía no se ha evaluado»).
+- Las alertas de la etapa y del envío explican, según los datos que faltan, dónde se puede usar «No lo sé todavía» y dónde no.
+
 ## 7. Pruebas
 
 - Base de datos (pgTAP): 314 de 314 (11 nuevas de correos).
-- Motor, calidad de textos, bloqueo por etapa y correo (Vitest): 97 de 97 (`npm test`).
-- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 14 de 14 de frases rápidas, cantidad y autocompletado.
+- Motor, calidad de textos, bloqueo por etapa y correo (Vitest): 101 de 101 (`npm test`).
+- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 16 de 16 de frases rápidas, cantidad, autocompletado y «No lo sé» en datos esenciales.
 - `npm run lint` y `npm run build` sin errores.
 
 ## 8. Pendientes

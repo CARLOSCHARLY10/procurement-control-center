@@ -15,6 +15,7 @@ import { TEMAS } from "@/lib/asistente/catalogo";
 import { enviarAsistente, guardarAsistente } from "./acciones";
 import { AdjuntosAsistente } from "./AdjuntosAsistente";
 import { GuiaTexto } from "./GuiaTexto";
+import { CAMPOS_CON_NO_SE } from "@/lib/asistente/calidad";
 import { fechasRapidas, MESES_FRECUENTES, PARTIDAS, REFERENCIAS_MONTO, sugerirAfectados, sugerirCantidad, sugerirDescripcionItem, sugerirDetalleUrgencia, sugerirPregunta, sugerirProveedor, sugerirReporto, sugerirTitulo, sugerirUbicacion, sugerirUnidad, sugerirUso, sugerirUsuarios, sumarDias, type ContextoAutocompletar } from "@/lib/asistente/autocompletar";
 import { CorreosInformar } from "./CorreosInformar";
 import { informeSolicitud } from "@/lib/asistente/correo";
@@ -78,6 +79,19 @@ function FechasRapidas({ opciones, elegir, valor = "" }: { opciones: [string, st
       ))}
     </div>
   );
+}
+
+/** Ayuda bajo la lista de faltantes: «No lo sé todavía» solo donde se admite; en los esenciales, las sugerencias. */
+function ayudaFaltantes(campos: (string | undefined)[]): string {
+  const PRESUPUESTO = new Set(["planificacion", "conocimiento", "disponibilidad"]);
+  const conNoSe = campos.some((c) => c && CAMPOS_CON_NO_SE.has(c));
+  const presupuesto = campos.some((c) => c && PRESUPUESTO.has(c));
+  const esenciales = campos.some((c) => !c || (!CAMPOS_CON_NO_SE.has(c) && !PRESUPUESTO.has(c)));
+  return [
+    esenciales ? "Usa las sugerencias de un clic (+ …) debajo de cada campo: los datos esenciales no pueden quedar como «No lo sé»." : "",
+    conNoSe ? "En características, ubicación, criterios de aceptación o vencimiento puedes marcar «No lo sé todavía» y Compras te ayudará." : "",
+    presupuesto ? "En el presupuesto puedes responder que no conoces el valor o que aún no se ha evaluado." : "",
+  ].filter(Boolean).join(" ");
 }
 
 function Marca({ opcional, recomendado }: { opcional?: boolean; recomendado?: boolean }) {
@@ -348,7 +362,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
           <ul className="mt-1 space-y-0.5">
             {bloqueosPaso.map((b) => <li key={b.texto}><button type="button" className="text-left underline-offset-2 hover:underline" onClick={() => señalar(b.campo)}>• {b.texto}</button></li>)}
           </ul>
-          <p className="mt-1 text-xs">Si no conoces un dato, usa «No lo sé todavía» donde aparezca: quedará como pendiente y Compras te ayudará. Tu avance ya está guardado.</p>
+          <p className="mt-1 text-xs">{ayudaFaltantes(bloqueosPaso.map((b) => b.campo))} Tu avance ya está guardado.</p>
         </div>
       )}
 
@@ -398,7 +412,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
           {e.paso === 2 && e.necesidad_tipo && (
             <>
               <Bloque titulo="Cuéntanos qué necesitas" descripcion="Responde con tus palabras. No necesitas conocer términos técnicos de Compras.">
-                <p className="text-xs text-slate-500"><Marca /> necesario para enviar (o márcalo como &quot;No lo sé&quot;) · <Marca recomendado /> ayuda a cotizar mejor · <Marca opcional /> si lo tienes</p>
+                <p className="text-xs text-slate-500"><Marca /> necesario para enviar (usa las sugerencias de un clic; solo algunos datos permiten «No lo sé todavía») · <Marca recomendado /> ayuda a cotizar mejor · <Marca opcional /> si lo tienes</p>
                 <Campo campo="titulo" etiqueta={TITULO_POR_NECESIDAD[e.necesidad_tipo][0]} porque="Es el nombre corto con el que Compras y los aprobadores identificarán tu solicitud.">
                   <input aria-label="Qué necesitas" className={clase} maxLength={150} value={e.titulo} placeholder={TITULO_POR_NECESIDAD[e.necesidad_tipo][1]} onChange={(x) => cambiar({ titulo: x.target.value })} />
                   <Rapidas etiqueta={e.titulo.trim().length < 3 ? "Ejemplos frecuentes:" : "O usa:"} opciones={sugerirTitulo(e)} ocultar={e.titulo} elegir={(v) => cambiar({ titulo: v })} />
@@ -920,7 +934,7 @@ function Resumen({ e, cambiar, ir, corregir, centros, categorias, criterios, usu
           <ul className="mt-1 space-y-1">
             {faltan.map((h, i) => <li key={i}><button type="button" className="text-left underline" onClick={() => corregir(h.paso, h.campo)}>{h.texto}</button></li>)}
           </ul>
-          <p className="mt-1 text-xs">Si no conoces un dato, márcalo como «No lo sé todavía» y quedará como pendiente de confirmar.</p>
+          <p className="mt-1 text-xs">{ayudaFaltantes(faltan.map((h) => h.campo))}</p>
         </Aviso>
       )}
       {(contradicciones.length > 0 || pendientes.length > 0) && (
