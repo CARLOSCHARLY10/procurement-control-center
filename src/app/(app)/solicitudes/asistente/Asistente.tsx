@@ -16,6 +16,7 @@ import { enviarAsistente, guardarAsistente } from "./acciones";
 import { AdjuntosAsistente } from "./AdjuntosAsistente";
 import { GuiaTexto } from "./GuiaTexto";
 import { CAMPOS_CON_NO_SE } from "@/lib/asistente/calidad";
+import { fichasDe, fijarAtributo, valorAtributo, type FichaTema } from "@/lib/asistente/conocimiento";
 import { fechasRapidas, MESES_FRECUENTES, PARTIDAS, REFERENCIAS_MONTO, sugerirAfectados, sugerirCantidad, sugerirDescripcionItem, sugerirDetalleUrgencia, sugerirPregunta, sugerirProveedor, sugerirReporto, sugerirTitulo, sugerirUbicacion, sugerirUnidad, sugerirUso, sugerirUsuarios, sumarDias, type ContextoAutocompletar } from "@/lib/asistente/autocompletar";
 import { CorreosInformar } from "./CorreosInformar";
 import { informeSolicitud } from "@/lib/asistente/correo";
@@ -92,6 +93,36 @@ function ayudaFaltantes(campos: (string | undefined)[]): string {
     conNoSe ? "En características, ubicación, criterios de aceptación o vencimiento puedes marcar «No lo sé todavía» y Compras te ayudará." : "",
     presupuesto ? "En el presupuesto puedes responder que no conoces el valor o que aún no se ha evaluado." : "",
   ].filter(Boolean).join(" ");
+}
+
+/** Opciones técnicas típicas del tema detectado: cada clic escribe «Atributo: opción» en las características. */
+function EspecificacionesTema({ fichas, nombres, valor, cambiar }: { fichas: FichaTema[]; nombres: Map<string, string>; valor: string; cambiar: (v: string) => void }) {
+  if (!fichas.length) return null;
+  return (
+    <div className="space-y-3 rounded-lg border border-blue-100 bg-blue-50/50 p-3" data-especificaciones>
+      {fichas.map((f) => (
+        <div key={f.tema} className="space-y-1.5">
+          <p className="text-xs font-semibold text-blue-900">🔧 Opciones técnicas típicas para {nombres.get(f.tema)?.toLowerCase()}: elige las que apliquen (un segundo clic la quita). Puedes editar el texto.</p>
+          {f.atributos.map((a) => {
+            const elegido = valorAtributo(valor, a.nombre);
+            return (
+              <div key={a.nombre} className="flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label={a.nombre}>
+                <span className="min-w-28 font-medium text-slate-700" title={a.ayuda}>{a.nombre}:</span>
+                {a.opciones.map((o) => {
+                  const activo = elegido !== null && normalizar(elegido) === normalizar(o);
+                  return (
+                    <button key={o} type="button" aria-pressed={activo} onClick={() => cambiar(fijarAtributo(valor, a.nombre, o))}
+                      className={`rounded-full border px-2 py-0.5 ${activo ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 bg-white text-slate-700 hover:border-blue-400"}`}>{o}</button>
+                  );
+                })}
+                {a.ayuda && <span className="text-slate-500">· {a.ayuda}</span>}
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function Marca({ opcional, recomendado }: { opcional?: boolean; recomendado?: boolean }) {
@@ -232,6 +263,8 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
 
   const categoria = categorias.find((c) => c.id === e.categoria_id) ?? null;
   const temas = useMemo(() => temasDetectados(e), [e]);
+  const fichas = fichasDe(temas);
+  const nombresTema = new Map(temas.map((x) => [x.id, x.nombre]));
   const ctx: ContextoAutocompletar = { nombre: usuario.nombre, areaNombre: usuario.areaNombre, historial: usuario.historial ?? { ubicaciones: usuario.ubicaciones } };
   const grupos = useMemo(() => preguntasCondicionales(e), [e]);
   const recomendado = tipoRecomendado(e, categoria?.tipo_compra_defecto);
@@ -498,6 +531,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                   <Campo campo="caracteristicas" etiqueta="¿Qué características son indispensables?" porque="Son las condiciones que toda oferta debe cumplir. Sin ellas, los proveedores cotizan cosas distintas."
                     ejemplo="Ej.: 16 GB de RAM, batería de 8 horas, garantía de 3 años en sitio." noSe={{ activo: e.pendientes.includes("ESPECIFICACIONES"), cambiar: (v) => pend("ESPECIFICACIONES", v) }}>
                     <textarea aria-label="Características indispensables" rows={3} maxLength={3000} className={clase} value={e.caracteristicas} onChange={(x) => cambiar({ caracteristicas: x.target.value })} />
+                    <EspecificacionesTema fichas={fichas.slice(0, 2)} nombres={nombresTema} valor={e.caracteristicas} cambiar={(v) => cambiar({ caracteristicas: v })} />
                     <Rapidas etiqueta="Agrega con un clic:" opciones={MULETILLAS.caracteristicas[e.necesidad_tipo]} ocultar={e.caracteristicas} elegir={(v) => cambiar({ caracteristicas: agregarFrase(e.caracteristicas, v) })} />
                     <GuiaTexto valor={e.caracteristicas} campo="caracteristicas" necesidad={e.necesidad_tipo} aplicar={(v) => cambiar({ caracteristicas: v })} />
                   </Campo>
@@ -519,7 +553,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                   <textarea aria-label="Criterios de aceptación" rows={2} className={clase} maxLength={2000} value={e.criterios_aceptacion} onChange={(x) => cambiar({ criterios_aceptacion: x.target.value })} />
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">
                     <span className="text-slate-500">Agrega con un clic:</span>
-                    {CRITERIOS_RAPIDOS[e.necesidad_tipo].filter((c) => !normalizar(e.criterios_aceptacion).includes(normalizar(c))).map((c) => (
+                    {[...new Set([...fichas.flatMap((f) => f.criterios), ...CRITERIOS_RAPIDOS[e.necesidad_tipo]])].filter((c) => !normalizar(e.criterios_aceptacion).includes(normalizar(c))).map((c) => (
                       <button key={c} type="button" onClick={() => cambiar({ criterios_aceptacion: agregarFrase(e.criterios_aceptacion, c) })}
                         className="rounded-full border border-slate-300 px-2 py-0.5 text-slate-700 hover:border-blue-400">+ {c}</button>
                     ))}
@@ -758,6 +792,12 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
           {e.paso === 6 && (
             <Bloque campos={["adjuntos"]} titulo="Adjunta información que nos ayude a entender mejor lo que necesitas"
               descripcion="Cotizaciones de referencia, fichas técnicas, términos de referencia, fotografías de equipos o instalaciones, contratos anteriores…">
+              {fichas.length > 0 && (
+                <div className="rounded-lg border border-blue-100 bg-blue-50/50 p-3 text-sm" data-documentos-tema>
+                  <p className="font-medium text-blue-900">Para cotizar {fichas.map((f) => nombresTema.get(f.tema)?.toLowerCase()).join(" y ")}, Compras suele necesitar:</p>
+                  <ul className="mt-1 list-disc pl-5 text-slate-700">{[...new Set(fichas.flatMap((f) => f.adjuntos))].map((d) => <li key={d}>{d}</li>)}</ul>
+                </div>
+              )}
               {e.id ? <AdjuntosAsistente solicitudId={e.id} alCambiar={setAdjuntos} /> : <Aviso tono="alerta">Para adjuntar archivos primero indica qué necesitas en la etapa 2.</Aviso>}
               <p className="text-xs text-slate-500">Los archivos se guardan en el almacenamiento privado de la plataforma, ligados a esta solicitud, con tu nombre y la fecha. Solo los ven quienes pueden ver la solicitud.</p>
             </Bloque>

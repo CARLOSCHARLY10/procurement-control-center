@@ -165,11 +165,22 @@ Por decisión del usuario, por ahora no se incorpora IA: el ayudante de compras 
 - «No lo sé todavía» se mantiene en características, ubicación, criterios de aceptación y vencimiento del contrato (`CAMPOS_CON_NO_SE` en `calidad.ts`), y en el presupuesto («No conozco el valor», «Todavía no se ha evaluado»).
 - Las alertas de la etapa y del envío explican, según los datos que faltan, dónde se puede usar «No lo sé todavía» y dónde no.
 
+### Ayuda técnica según el contexto de la compra (14/12/2026, sin IA)
+
+Base de conocimiento de Compras en `src/lib/asistente/conocimiento.ts`, ligada a los temas que el asistente reconoce en lo que escribe el solicitante (`TEMAS` en `catalogo.ts`). Temas cubiertos: equipos de cómputo, mantenimiento, impresión y consumibles, mobiliario, software y licencias, limpieza, seguridad y protección, capacitación, obra o adecuación, vehículos y transporte, y los nuevos útiles y suministros de oficina, eventos y alimentación, y consultoría y estudios.
+
+Para cada tema:
+- **Opciones técnicas típicas** (ej.: memoria RAM 8 / 16 / 32 GB; frecuencia diaria / semanal; modalidad presencial / virtual). Cada clic escribe «Atributo: opción» en las características; otro valor del mismo atributo lo reemplaza y un segundo clic lo quita. El texto sigue siendo editable.
+- **Unidades de compra**, **actividades típicas del alcance** (servicios), **criterios de aceptación** y **documentos que conviene adjuntar** (se muestran en la etapa 6).
+- Son menús genéricos: sin marcas, modelos, precios ni proveedores. El solicitante elige y confirma todo.
+
+**Cómo lo amplía Compras:** agregar o editar una entrada de `CONOCIMIENTO` con el `id` del tema (o crear el tema en `TEMAS` con su patrón de palabras). Las pruebas `conocimiento.test.ts` verifican que cada tema tenga su ficha, que no haya opciones vacías ni repetidas, que no haya precios, que una opción no active otro tema por error y que las características armadas pasen la revisión de claridad.
+
 ## 7. Pruebas
 
 - Base de datos (pgTAP): 314 de 314 (11 nuevas de correos).
-- Motor, calidad de textos, bloqueo por etapa y correo (Vitest): 101 de 101 (`npm test`).
-- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 16 de 16 de frases rápidas, cantidad, autocompletado y «No lo sé» en datos esenciales.
+- Motor, calidad de textos, bloqueo por etapa y correo (Vitest): 111 de 111 (`npm test`).
+- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 16 de 16 de frases rápidas, cantidad, autocompletado y «No lo sé» en datos esenciales + 9 de 9 de ayuda técnica por tema.
 - `npm run lint` y `npm run build` sin errores.
 
 ## 8. Pendientes
