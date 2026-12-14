@@ -210,18 +210,25 @@ Para cada tema:
 ### Registro abierto para solicitantes (14/12/2026, etapa de pruebas)
 
 - **Crear cuenta** (`/registro`, enlace en la pantalla de ingreso): nombre, correo y contraseña segura. Entra directo a «Nueva solicitud», sin código de verificación.
-- **Rol automático:** la base de datos asigna solo el rol Solicitante a quien se registra solo. No puede elegir su área ni su cargo. Aprobador, Comprador, Jefatura, Auditor y Administración los sigue asignando el administrador, con verificación en dos pasos obligatoria. Los usuarios invitados o creados desde el panel no reciben rol automático.
+- **Rol automático:** la base de datos asigna solo el rol Solicitante a quien se registra solo. No puede elegir su área ni su cargo. Aprobador, Analista de Compras, Jefatura, Auditor y Administración los sigue asignando el administrador, con verificación en dos pasos obligatoria. Los usuarios invitados o creados desde el panel no reciben rol automático.
 - **Antes de producción (pendiente):** restringir el registro a los correos de la empresa. Basta un dominio en `registro_dominios`, desde el SQL Editor de Supabase:
   `insert into public.registro_dominios (dominio) values ('miempresa.com');`
   Con la tabla vacía se acepta cualquier correo, que es lo que rige en la etapa de pruebas. La regla se valida en la base de datos, así que también aplica si alguien llama a la API de Auth directamente. Conviene además volver a activar «Confirm email» cuando el SMTP corporativo esté configurado.
 - **Supabase (panel):** Authentication → Sign In / Providers → activar «Allow new users to sign up». Para que entren sin confirmar el correo durante las pruebas, desactivar «Confirm email». Si se deja activo, se envía un enlace de confirmación que lleva directo a «Nueva solicitud».
 - **Base de datos:** migración `20261214000014_autorregistro_solicitantes.sql` (aditiva). Agrega la tabla `registro_dominios` (solo administradores, con auditoría), la validación previa a crear el usuario, el rol automático en `app.crear_perfil_desde_auth` y la función `registro_permitido`.
 
+### App en el teléfono y nombre «Analista de Compras» (14/12/2026)
+
+- **App instalable (PWA):** la plataforma se puede instalar en el teléfono como una app, sin tiendas ni costos. Tiene manifiesto (`src/app/manifest.ts`), íconos, color de la barra, accesos directos a «Nueva solicitud» y «Mis solicitudes», y una página sin conexión (`public/offline.html`). El service worker (`public/sw.js`) solo guarda esa página y el ícono: nunca guarda páginas privadas ni datos de solicitudes.
+- **Cómo instalarla:** en Android (Chrome), botón «📲 Instalar la app en el teléfono» en la pantalla de ingreso o en el menú, o en el menú de Chrome → «Instalar app». En iPhone (Safari), Compartir → «Agregar a inicio»; la app muestra esas instrucciones.
+- **Diseño móvil:** encabezado fijo, menú en botones con contadores y márgenes para el área segura del teléfono.
+- **Nombre del rol:** «Comprador» se muestra ahora como «Analista de Compras» en toda la plataforma. El código interno del rol (`COMPRADOR`) no cambia, así que los usuarios, permisos y datos existentes siguen igual. Migración `20261214000015_rol_analista_compras.sql` (solo actualiza el nombre y la descripción del rol).
+
 ## 7. Pruebas
 
 - Base de datos (pgTAP): 338 de 338 (11 nuevas de autorregistro).
 - Motor, calidad de textos, bloqueo por etapa, correo y textos derivados (Vitest): 138 de 138 (`npm test`).
-- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 16 de 16 de frases rápidas, cantidad, autocompletado y «No lo sé» en datos esenciales + 9 de 9 de ayuda técnica por tema + 12 de 12 de motivo, requisitos mínimos y cantidad en todos los caminos + 15 de 15 de las correcciones del documento de mejoras (texto sin sentido, correo obligatorio, aprobación clasificada y verificada por la Jefatura) + 14 de 14 de sugerencias que se actualizan y nuevos tipos de compra + 5 de 5 de registro abierto.
+- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 16 de 16 de frases rápidas, cantidad, autocompletado y «No lo sé» en datos esenciales + 9 de 9 de ayuda técnica por tema + 12 de 12 de motivo, requisitos mínimos y cantidad en todos los caminos + 15 de 15 de las correcciones del documento de mejoras (texto sin sentido, correo obligatorio, aprobación clasificada y verificada por la Jefatura) + 14 de 14 de sugerencias que se actualizan y nuevos tipos de compra + 5 de 5 de registro abierto + 7 de 7 de app instalable y diseño móvil.
 - `npm run lint` y `npm run build` sin errores.
 
 ## 8. Pendientes

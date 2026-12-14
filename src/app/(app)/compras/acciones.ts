@@ -14,7 +14,7 @@ export async function asignarComprador(_: EstadoFormulario, formData: FormData):
   if (error) return { mensaje: mensajeError(error) };
   revalidatePath(`/solicitudes/${datos.data.id}`);
   revalidatePath("/compras");
-  return { ok: true, mensaje: "Comprador asignado. Se le notificó." };
+  return { ok: true, mensaje: "Analista de compras asignado. Se le notificó." };
 }
 
 export async function verificarAprobacion(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
@@ -26,7 +26,7 @@ export async function verificarAprobacion(_: EstadoFormulario, formData: FormDat
   if (error) return { mensaje: mensajeError(error) };
   revalidatePath(`/solicitudes/${datos.data.id}`);
   revalidatePath("/compras");
-  return { ok: true, mensaje: "Aprobación verificada. Ya puede asignar el comprador." };
+  return { ok: true, mensaje: "Aprobación verificada. Ya puede asignar el analista de compras." };
 }
 
 const opcional = (max: number) => z.string().trim().max(max).transform((v) => (v === "" ? null : v));

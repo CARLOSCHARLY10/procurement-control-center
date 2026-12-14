@@ -4,7 +4,7 @@ export type Rol = (typeof ROLES)[number];
 export const NOMBRE_ROL: Record<Rol, string> = {
   ADMIN: "Administrador",
   JEFATURA: "Jefatura de Compras",
-  COMPRADOR: "Comprador",
+  COMPRADOR: "Analista de Compras",
   SOLICITANTE: "Solicitante",
   APROBADOR: "Aprobador",
   AUDITOR: "Auditor",

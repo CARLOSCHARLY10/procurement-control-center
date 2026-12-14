@@ -22,10 +22,10 @@ const CONFIRMACIONES = {
   EMITIDA: "Orden de compra emitida. Se avisó al solicitante.",
   EN_APROBACION: "La orden supera el monto aprobado: se envió a aprobación de la Jefatura de Compras.",
   APROBADA: "Aprobó la orden de compra: quedó emitida.",
-  DEVUELTA: "La orden fue devuelta al comprador para corregirla.",
+  DEVUELTA: "La orden fue devuelta al analista para corregirla.",
   ANULADA: "La orden de compra fue anulada.",
-  RECIBIDA: "Recepción registrada: la orden quedó recibida completa. Se avisó al comprador.",
-  RECEPCION_PARCIAL: "Recepción parcial registrada. Se avisó al comprador.",
+  RECIBIDA: "Recepción registrada: la orden quedó recibida completa. Se avisó al analista.",
+  RECEPCION_PARCIAL: "Recepción parcial registrada. Se avisó al analista.",
   CERRADA: "La orden de compra quedó cerrada.",
   CERRADA_CON_SOLICITUD: "La orden de compra quedó cerrada. Como era la última y todo se recibió, la solicitud también se cerró automáticamente y se avisó al solicitante.",
 } as const;
@@ -105,7 +105,7 @@ export default async function FichaOC({ params, searchParams }: PageProps<"/orde
               <div><dt className="text-slate-500">Condiciones de pago</dt><dd>{oc.condiciones_pago ?? "—"}</dd></div>
               <div><dt className="text-slate-500">Lugar de entrega</dt><dd>{oc.lugar_entrega ?? "—"}</dd></div>
               <div><dt className="text-slate-500">Cotización de respaldo</dt><dd>{cot ? `${cot.numero_proveedor ? `N.º ${cot.numero_proveedor} · ` : ""}${dinero(cot.monto, cot.moneda)} · ${cot.fecha}` : "—"}</dd></div>
-              <div><dt className="text-slate-500">Comprador</dt><dd>{(oc.comprador as { nombre_completo: string } | null)?.nombre_completo}</dd></div>
+              <div><dt className="text-slate-500">Analista de Compras</dt><dd>{(oc.comprador as { nombre_completo: string } | null)?.nombre_completo}</dd></div>
               <div><dt className="text-slate-500">Emitida</dt><dd>{oc.emitida_en ? fechaHora(oc.emitida_en) : "—"}</dd></div>
               {oc.recibida_en && <div><dt className="text-slate-500">Recibida completa</dt><dd>{fechaHora(oc.recibida_en)}</dd></div>}
               {oc.cerrada_en && <div><dt className="text-slate-500">Cerrada</dt><dd>{fechaHora(oc.cerrada_en)}</dd></div>}

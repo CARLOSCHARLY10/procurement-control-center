@@ -21,7 +21,7 @@ export const ACCIONES_OC: Record<string, string> = {
   EMITIR: "Emitida",
   ENVIAR_APROBACION: "Enviada a aprobación de Jefatura (excede lo aprobado)",
   APROBAR: "Aprobada por Jefatura y emitida",
-  DEVOLVER: "Devuelta al comprador para corregir",
+  DEVOLVER: "Devuelta al analista para corregir",
   ANULAR: "Anulada",
   RECEPCION_PARCIAL: "Recepción parcial",
   RECEPCION_TOTAL: "Recibida completa",

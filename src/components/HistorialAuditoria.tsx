@@ -26,7 +26,7 @@ const NOMBRE_EVENTO: Record<string, string> = {
 const NOMBRE_CAMPO: Record<string, string> = {
   activo: "Activo", nombre: "Nombre", nombre_completo: "Nombre", codigo: "Código", cargo: "Cargo",
   area_id: "Área", vigente_desde: "Vigente desde", vigente_hasta: "Vigente hasta", descripcion: "Descripción",
-  gerencia_responsable: "Gerencia responsable", comprador_defecto_id: "Comprador por defecto", dias_atencion: "Días de atención",
+  gerencia_responsable: "Gerencia responsable", comprador_defecto_id: "Analista por defecto", dias_atencion: "Días de atención",
 };
 
 function valor(v: unknown) {

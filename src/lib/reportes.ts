@@ -187,7 +187,7 @@ const COLUMNAS = {
     { titulo: "Enviada", ancho: 16, formato: FECHA_HORA, valor: (f) => fechaHora(f.enviada_en) },
     { titulo: "Aprobada", ancho: 16, formato: FECHA_HORA, valor: (f) => fechaHora(f.aprobada_en) },
     { titulo: "Días para aprobar", ancho: 10, total: "average", formato: "0.0", valor: (f) => (f.aprobada_en && f.enviada_en ? (Date.parse(String(f.aprobada_en)) - Date.parse(String(f.enviada_en))) / 864e5 : null) },
-    { titulo: "Comprador", ancho: 22, valor: (f) => t(r(f.comprador)?.nombre_completo) },
+    { titulo: "Analista de Compras", ancho: 22, valor: (f) => t(r(f.comprador)?.nombre_completo) },
     { titulo: "Asignada", ancho: 16, formato: FECHA_HORA, valor: (f) => fechaHora(f.asignada_en) },
     { titulo: "Cerrada", ancho: 16, formato: FECHA_HORA, valor: (f) => fechaHora(f.cerrada_en) },
   ] as Columna[],
@@ -197,7 +197,7 @@ const COLUMNAS = {
     ...colSolicitud((f) => r(f.solicitud)),
     { titulo: "Proveedor", ancho: 28, valor: (f) => t(r(f.proveedor)?.razon_social) },
     { titulo: "RUC / Identificación", ancho: 16, valor: (f) => t(r(f.proveedor)?.identificacion) },
-    { titulo: "Comprador", ancho: 22, valor: (f) => t(r(f.comprador)?.nombre_completo) },
+    { titulo: "Analista de Compras", ancho: 22, valor: (f) => t(r(f.comprador)?.nombre_completo) },
     { titulo: "Monto aprobado solicitud", ancho: 16, formato: MONEDA, valor: (f) => n(r(f.solicitud)?.monto_estimado) },
     { titulo: "Monto OC", ancho: 15, formato: MONEDA, total: "sum", valor: (f) => n(f.monto_total) },
     { titulo: "Requirió aprobación por exceso", ancho: 12, valor: (f) => (f.requiere_aprobacion ? "Sí" : "No") },
@@ -245,7 +245,7 @@ const COLUMNAS = {
     { titulo: "OC", ancho: 18, valor: (f) => t(f.oc_codigo) },
     { titulo: "Solicitud", ancho: 18, valor: (f) => t(f.solicitud_codigo) },
     { titulo: "Proveedor", ancho: 28, valor: (f) => t(f.proveedor) },
-    { titulo: "Comprador", ancho: 22, valor: (f) => t(f.comprador) },
+    { titulo: "Analista de Compras", ancho: 22, valor: (f) => t(f.comprador) },
     { titulo: "Área", ancho: 18, valor: (f) => t(f.area) },
     { titulo: "Categoría de compra", ancho: 20, valor: (f) => t(f.categoria) },
     { titulo: "Emitida", ancho: 12, formato: FECHA, valor: (f) => fechaHora(f.emitida_en) },
@@ -344,7 +344,7 @@ function hojaResumen(libro: ExcelJS.Workbook, subtitulo: string, ind: Indicadore
     ["Por centro de costo", agrupar(vigentes, (o) => centro(r(r(o.solicitud)?.centro)))],
     ["Por solicitante", agrupar(vigentes, (o) => t(r(r(o.solicitud)?.solicitante)?.nombre_completo))],
     ["Principales proveedores", agrupar(vigentes, (o) => t(r(o.proveedor)?.razon_social)).slice(0, 10)],
-    ["Por comprador", agrupar(vigentes, (o) => t(r(o.comprador)?.nombre_completo))],
+    ["Por analista", agrupar(vigentes, (o) => t(r(o.comprador)?.nombre_completo))],
   ];
   let filaIzq = 11;
   let filaDer = 11;

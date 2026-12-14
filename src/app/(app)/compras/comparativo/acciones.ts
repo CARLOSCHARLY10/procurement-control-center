@@ -32,7 +32,7 @@ export async function validarOferta(_: EstadoFormulario, formData: FormData): Pr
   });
   if (error) return { mensaje: mensajeError(error) };
   refrescar(datos.data.solicitud_id);
-  return { ok: true, mensaje: "Validación registrada. Se avisó al comprador." };
+  return { ok: true, mensaje: "Validación registrada. Se avisó al analista." };
 }
 
 /** Pesos de los criterios para la solicitud (deben sumar 100). */
@@ -143,7 +143,7 @@ export async function validarAhorro(_: EstadoFormulario, formData: FormData): Pr
   });
   if (error) return { mensaje: mensajeError(error) };
   refrescar(undefined, datos.data.oc_id);
-  return { ok: true, mensaje: datos.data.decision === "VALIDAR" ? "Ahorro validado." : "Ahorro rechazado; se avisó al comprador." };
+  return { ok: true, mensaje: datos.data.decision === "VALIDAR" ? "Ahorro validado." : "Ahorro rechazado; se avisó al analista." };
 }
 
 /** Catálogo de criterios (Jefatura). */

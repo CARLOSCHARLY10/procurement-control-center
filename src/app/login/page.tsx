@@ -3,6 +3,7 @@ import { PantallaAcceso } from "@/components/PantallaAcceso";
 import { Aviso } from "@/components/ui";
 import { FormularioLogin } from "./FormularioLogin";
 import { ProcesarEnlace } from "./ProcesarEnlace";
+import { InstalarApp } from "@/components/InstalarApp";
 
 export const metadata: Metadata = { title: "Ingresar" };
 
@@ -23,6 +24,7 @@ export default async function PaginaLogin({ searchParams }: PageProps<"/login">)
         {msj && <Aviso tipo="error">{msj}</Aviso>}
         {ok_ && <Aviso tipo="exito">{ok_}</Aviso>}
         <FormularioLogin next={typeof next === "string" ? next : undefined} />
+        <InstalarApp />
       </div>
     </PantallaAcceso>
   );

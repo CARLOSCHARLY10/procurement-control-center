@@ -19,7 +19,7 @@ export default async function NuevaOC({ searchParams }: PageProps<"/ordenes/nuev
   const { solicitud, proveedores, cotizaciones, comprometido } = await datosFormularioOC(sid);
   if (!solicitud) notFound();
   if (solicitud.estado !== "EN_GESTION" || solicitud.comprador_id !== sesion.usuarioId) {
-    return <Aviso tipo="error">Solo el comprador asignado puede crear órdenes de compra para esta solicitud.</Aviso>;
+    return <Aviso tipo="error">Solo el analista de compras asignado puede crear órdenes de compra para esta solicitud.</Aviso>;
   }
   const supabase = await crearClienteServidor();
   const [{ data: lineas }, { data: adjudicadas }] = await Promise.all([

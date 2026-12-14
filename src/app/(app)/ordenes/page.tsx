@@ -39,7 +39,7 @@ export default async function ListaOC({ searchParams }: PageProps<"/ordenes">) {
         </Selector>
         <Boton variante="secundario">Filtrar</Boton>
       </form>
-      <Tabla columnas={["OC", "Solicitud", "Proveedor", "Comprador", "Monto", "Estado", "Fecha"]} vacio={!filas.length}>
+      <Tabla columnas={["OC", "Solicitud", "Proveedor", "Analista de Compras", "Monto", "Estado", "Fecha"]} vacio={!filas.length}>
         {filas.map((o) => (
           <tr key={o.id}>
             <Celda className="whitespace-nowrap font-mono text-xs"><Link href={`/ordenes/${o.id}`} className="text-blue-800 hover:underline">{o.codigo ?? "Borrador"}</Link></Celda>

@@ -22,7 +22,7 @@ export default async function PaginaCriterios() {
     <>
       <Encabezado
         titulo="Criterios de evaluación de ofertas"
-        descripcion="Pesos por defecto del cuadro comparativo. En cada solicitud, el comprador puede ajustarlos antes de adjudicar."
+        descripcion="Pesos por defecto del cuadro comparativo. En cada solicitud, el analista puede ajustarlos antes de adjudicar."
       />
       <div className="space-y-6">
         <Tarjeta titulo="Criterios">

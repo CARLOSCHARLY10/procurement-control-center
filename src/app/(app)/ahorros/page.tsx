@@ -103,7 +103,7 @@ export default async function PaginaAhorros({ searchParams }: PageProps<"/ahorro
 
       <div className="my-6 grid gap-6 lg:grid-cols-2">
         <Tarjeta titulo="Ahorro negociado por categoría"><BarrasHorizontales datos={agrupar(filas, (f) => f.categoria ?? "")} columna="Categoría" /></Tarjeta>
-        <Tarjeta titulo="Ahorro negociado por comprador"><BarrasHorizontales datos={agrupar(filas, (f) => f.comprador ?? "")} columna="Comprador" /></Tarjeta>
+        <Tarjeta titulo="Ahorro negociado por analista"><BarrasHorizontales datos={agrupar(filas, (f) => f.comprador ?? "")} columna="Analista de Compras" /></Tarjeta>
       </div>
 
       <Tarjeta titulo="Detalle por orden de compra">
