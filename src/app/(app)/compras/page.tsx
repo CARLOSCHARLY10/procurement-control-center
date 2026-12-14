@@ -20,7 +20,7 @@ type Fila = {
 const columnas = "id, codigo, titulo, aprobacion_gerencia_requiere_verificar, aprobacion_gerencia_verificada_en, licitacion, alerta_fragmentacion, conocimiento_valor, estado, monto_estimado, moneda, prioridad, tipo_compra, fecha_requerida, aprobada_en, area:areas(nombre), comprador:perfiles!solicitudes_comprador_id_fkey(nombre_completo)";
 
 function TablaSolicitudes({ filas, conComprador }: { filas: Fila[]; conComprador?: boolean }) {
-  const cols = ["Código", "Título", "Área", "Monto aprobado", "Tipo de compra", "Fecha requerida", ...(conComprador ? ["Comprador"] : []), "Estado"];
+  const cols = ["Código", "Título", "Área", "Monto aprobado", "Tipo de compra", "Fecha requerida", ...(conComprador ? ["Analista de Compras"] : []), "Estado"];
   return (
     <Tabla columnas={cols} vacio={!filas.length}>
       {filas.map((f) => (
@@ -81,7 +81,7 @@ export default async function GestionCompras() {
         )}
         {veTodo && (
           <>
-            <Tarjeta titulo="Aprobadas por asignar comprador"><TablaSolicitudes filas={(porAsignar.data ?? []) as unknown as Fila[]} /></Tarjeta>
+            <Tarjeta titulo="Aprobadas por asignar analista"><TablaSolicitudes filas={(porAsignar.data ?? []) as unknown as Fila[]} /></Tarjeta>
             <Tarjeta titulo="En gestión de compra"><TablaSolicitudes filas={(enGestion.data ?? []) as unknown as Fila[]} conComprador /></Tarjeta>
           </>
         )}

@@ -27,7 +27,7 @@ export function DecidirOC({ id }: { id: string }) {
       <Campo etiqueta="Comentario (obligatorio para devolver)"><textarea name="comentario" rows={2} maxLength={2000} className={claseTexto} /></Campo>
       <div className="flex flex-wrap gap-2">
         <Boton type="submit" name="decision" value="APROBAR">Aprobar y emitir</Boton>
-        <Boton type="submit" name="decision" value="DEVOLVER" variante="secundario">Devolver al comprador</Boton>
+        <Boton type="submit" name="decision" value="DEVOLVER" variante="secundario">Devolver al analista</Boton>
       </div>
     </form>
   );

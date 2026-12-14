@@ -49,13 +49,13 @@ export async function GestionCompra({ s, sesion }: { s: Solicitud; sesion: Sesio
 
   return (
     <>
-      <Tarjeta titulo="Comprador">
+      <Tarjeta titulo="Analista de Compras">
         <p className="mb-3 text-sm">
           {comprador ? <strong>{(comprador as { nombre_completo: string }).nombre_completo}</strong> : <span className="text-slate-500">Sin asignar</span>}
         </p>
         {esJefatura && s.estado === "APROBADA" && s.aprobacion_gerencia_requiere_verificar && !s.aprobacion_gerencia_verificada_en ? (
           <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-falta-verificar>
-            Compra urgente: primero verifique la aprobación de la gerencia (tarjeta «Aprobación de la gerencia»). Después podrá asignar el comprador.
+            Compra urgente: primero verifique la aprobación de la gerencia (tarjeta «Aprobación de la gerencia»). Después podrá asignar el analista de compras.
           </p>
         ) : esJefatura && ["APROBADA", "EN_GESTION"].includes(s.estado) && (
           <AsignarComprador

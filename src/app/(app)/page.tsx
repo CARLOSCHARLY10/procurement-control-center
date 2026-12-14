@@ -31,7 +31,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
     ] : []),
     ...(sesion.roles.some((r) => ["APROBADOR", "JEFATURA"].includes(r)) ? [{ etiqueta: "Por aprobar", valor: (pendientes ?? []).length, href: "/aprobaciones" }] : []),
     ...(esJefatura ? [
-      { etiqueta: "Solicitudes por asignar comprador", valor: porAsignar.count ?? 0, href: "/compras" },
+      { etiqueta: "Solicitudes por asignar analista", valor: porAsignar.count ?? 0, href: "/compras" },
       { etiqueta: "OC por aprobar", valor: (ocPorAprobar ?? []).length, href: "/compras" },
     ] : []),
     ...(esComprador ? [{ etiqueta: "Mis solicitudes asignadas", valor: asignadas.count ?? 0, href: "/compras" }] : []),

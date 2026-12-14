@@ -39,7 +39,7 @@ export default async function Seguimiento() {
         <div className="rounded-xl border border-red-200 bg-white p-4"><p className="text-sm text-red-700">Atrasadas</p><p className="text-3xl font-bold text-red-700">{atrasadas}</p></div>
         <div className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-sm text-slate-600">Sin fecha de entrega</p><p className="text-3xl font-bold">{ocs.filter((o) => !o.fecha_entrega).length}</p></div>
       </div>
-      <Tabla columnas={["OC", "Proveedor", "Comprador", "Monto", "Entrega prevista", "Estado", "Última novedad"]} vacio={!ocs.length}>
+      <Tabla columnas={["OC", "Proveedor", "Analista de Compras", "Monto", "Entrega prevista", "Estado", "Última novedad"]} vacio={!ocs.length}>
         {ocs.map((o) => {
           const ultima = [...o.seguimientos].sort((a, b) => b.registrado_en.localeCompare(a.registrado_en))[0];
           return (

@@ -5,6 +5,7 @@ import { cerrarSesion } from "@/app/login/acciones";
 import { MenuLateral } from "@/components/MenuLateral";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { hoyEcuador } from "@/lib/solicitudes";
+import { InstalarApp } from "@/components/InstalarApp";
 
 export default async function LayoutApp({ children }: LayoutProps<"/">) {
   const sesion = await exigirSesion();
@@ -49,20 +50,31 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
         <div className="border-t border-slate-200 px-5 py-4 text-sm">
           <p className="font-medium text-slate-900">{sesion.perfil.nombre_completo}</p>
           <p className="text-xs text-slate-500">{sesion.roles.map((r) => NOMBRE_ROL[r]).join(" · ") || "Sin rol asignado"}</p>
+          <div className="mt-3"><InstalarApp /></div>
           <form action={cerrarSesion} className="mt-3">
             <button className="text-sm text-slate-600 hover:text-slate-900 hover:underline">Cerrar sesión</button>
           </form>
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden print:hidden">
-          <span className="text-sm font-bold">Procurement Control Center</span>
-          <form action={cerrarSesion}><button className="text-sm text-slate-600">Salir</button></form>
+        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white pt-[env(safe-area-inset-top)] md:hidden print:hidden">
+          <div className="flex items-center justify-between gap-3 px-4 py-3">
+            <Link href="/" className="text-sm font-bold">Compras</Link>
+            <div className="flex items-center gap-3">
+              <InstalarApp compacto />
+              <form action={cerrarSesion}><button className="text-sm text-slate-600">Salir</button></form>
+            </div>
+          </div>
+          <nav aria-label="Menú" className="flex gap-2 overflow-x-auto px-4 pb-2 text-sm">
+            {menu.map((i) => (
+              <Link key={i.href} href={i.href} className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-slate-200 px-3 py-1.5 text-slate-700 active:bg-slate-100">
+                {i.etiqueta}
+                {i.contador > 0 && <span className="rounded-full bg-blue-700 px-1.5 text-[11px] font-semibold text-white">{i.contador}</span>}
+              </Link>
+            ))}
+          </nav>
         </header>
-        <nav className="flex gap-3 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 text-sm md:hidden print:hidden">
-          {menu.map((i) => <Link key={i.href} href={i.href} className="whitespace-nowrap text-slate-700">{i.etiqueta}</Link>)}
-        </nav>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 md:px-8">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8">{children}</main>
       </div>
     </div>
   );

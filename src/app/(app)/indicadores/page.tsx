@@ -84,7 +84,7 @@ export default async function PaginaIndicadores({ searchParams }: PageProps<"/in
           <section>
             <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Situación actual</h2>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Indicador etiqueta="Solicitudes por asignar comprador" valor={String(i.por_asignar)} href="/compras" alerta={i.por_asignar > 0 && veTodo} />
+              <Indicador etiqueta="Solicitudes por asignar analista" valor={String(i.por_asignar)} href="/compras" alerta={i.por_asignar > 0 && veTodo} />
               <Indicador etiqueta="Solicitudes en gestión de compra" valor={String(i.en_gestion)} href="/compras" />
               <Indicador etiqueta="OC pendientes de entrega" valor={String(i.oc_por_entregar)} href="/seguimiento" />
               <Indicador etiqueta="OC con entrega atrasada" valor={String(i.oc_atrasadas)} href="/seguimiento" alerta={i.oc_atrasadas > 0} />
@@ -113,7 +113,7 @@ export default async function PaginaIndicadores({ searchParams }: PageProps<"/in
             <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Tiempos promedio del proceso</h2>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Indicador etiqueta="Envío → aprobación" valor={dias(i.dias_aprobacion)} />
-              <Indicador etiqueta="Aprobación → asignación de comprador" valor={dias(i.dias_asignacion)} />
+              <Indicador etiqueta="Aprobación → asignación de analista" valor={dias(i.dias_asignacion)} />
               <Indicador etiqueta="Asignación → primera OC emitida" valor={dias(i.dias_hasta_oc)} />
               <Indicador etiqueta="OC emitida → recibida completa" valor={dias(i.dias_entrega)} />
             </div>
@@ -124,14 +124,14 @@ export default async function PaginaIndicadores({ searchParams }: PageProps<"/in
             <Tarjeta titulo="Principales proveedores (monto en OC)"><BarrasHorizontales datos={i.top_proveedores.map((d) => ({ ...d, monto: Number(d.monto) }))} columna="Proveedor" /></Tarjeta>
             <Tarjeta titulo="Monto en OC por área"><BarrasHorizontales datos={i.por_area.map((d) => ({ ...d, monto: Number(d.monto) }))} columna="Área" /></Tarjeta>
             <Tarjeta titulo="Monto en OC por categoría"><BarrasHorizontales datos={i.por_categoria.map((d) => ({ ...d, monto: Number(d.monto) }))} columna="Categoría" /></Tarjeta>
-            {veTodo && <Tarjeta titulo="Monto en OC por comprador"><BarrasHorizontales datos={i.por_comprador.map((d) => ({ ...d, monto: Number(d.monto) }))} columna="Comprador" /></Tarjeta>}
+            {veTodo && <Tarjeta titulo="Monto en OC por analista"><BarrasHorizontales datos={i.por_comprador.map((d) => ({ ...d, monto: Number(d.monto) }))} columna="Analista de Compras" /></Tarjeta>}
           </div>
 
           <Tarjeta titulo="Reportes en Excel">
             <a href={`/reportes/completo?${q}`} className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-5 py-4 hover:border-blue-400">
               <span>
                 <span className="block text-base font-semibold text-blue-900">⬇ Reporte completo de compras (.xlsx)</span>
-                <span className="block text-sm text-blue-900/80">Hoja Resumen con indicadores y desgloses con barras (área, categoría, centro de costo, solicitante, proveedor y comprador), más todas las hojas de detalle con filtros y totales.</span>
+                <span className="block text-sm text-blue-900/80">Hoja Resumen con indicadores y desgloses con barras (área, categoría, centro de costo, solicitante, proveedor y analista), más todas las hojas de detalle con filtros y totales.</span>
               </span>
               <span className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white">Descargar</span>
             </a>

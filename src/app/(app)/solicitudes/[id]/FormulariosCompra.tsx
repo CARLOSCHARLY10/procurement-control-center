@@ -14,14 +14,14 @@ export function AsignarComprador({ id, compradores, actual }: { id: string; comp
     <form action={accion} className="space-y-3">
       {estado?.mensaje && <Aviso tipo={estado.ok ? "exito" : "error"}>{estado.mensaje}</Aviso>}
       <input type="hidden" name="id" value={id} />
-      <Campo etiqueta="Comprador">
+      <Campo etiqueta="Analista de Compras">
         <Selector name="comprador_id" defaultValue={actual} required>
           <option value="" disabled>Seleccione…</option>
           {compradores.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
         </Selector>
       </Campo>
-      {!compradores.length && <p className="text-xs text-slate-500">No hay usuarios activos con rol Comprador.</p>}
-      <BotonEnvio textoEnviando="Asignando…">{actual ? "Reasignar comprador" : "Asignar comprador"}</BotonEnvio>
+      {!compradores.length && <p className="text-xs text-slate-500">No hay usuarios activos con rol Analista de Compras.</p>}
+      <BotonEnvio textoEnviando="Asignando…">{actual ? "Reasignar analista" : "Asignar analista"}</BotonEnvio>
     </form>
   );
 }
