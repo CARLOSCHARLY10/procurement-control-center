@@ -24,10 +24,12 @@ export default async function PaginaSolicitudes({ searchParams }: PageProps<"/so
   const sp = await searchParams;
   const estado = texto(sp.estado);
   const q = texto(sp.q);
-  const vista = texto(sp.vista) === "todas" ? "todas" : "mias";
   const pagina = Math.max(1, Math.min(1000, Number(texto(sp.pagina)) || 1));
   const puedeCrear = tieneAlguno(sesion, ["SOLICITANTE", "JEFATURA", "APROBADOR"]);
   const veOtras = tieneAlguno(sesion, ["ADMIN", "JEFATURA", "AUDITOR", "APROBADOR", "COMPRADOR"]);
+  // Jefatura, analistas y demás perfiles que revisan entran por defecto a todas las que pueden ver
+  const pedida = texto(sp.vista);
+  const vista = pedida === "todas" || pedida === "mias" ? pedida : veOtras && !tieneAlguno(sesion, ["SOLICITANTE"]) ? "todas" : "mias";
 
   const supabase = await crearClienteServidor();
   // RLS limita las filas a lo que el perfil puede ver; aquí solo se filtra la vista
