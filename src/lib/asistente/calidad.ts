@@ -80,6 +80,21 @@ type Elemento = { patron: RegExp; consejo: string };
 const SITUACION = /\b(actual|actualmente|hoy|ahora|no (tenemos|hay|contamos|funciona|alcanza|sirve)|dañad|danad|averiad|fall|obsolet|\d+ anos|anos de uso|vence|vencid|insuficiente|faltan?|crec|aument|ingres|nuev[oa]s? (personal|colaborador|sucursal|oficina|sede)|exige|norma|auditor|se acab|agot|rot[oa]s?|se romp|desgast|lent[oa]s?|bloque)/;
 const FINALIDAD = /\b(para|porque|debido|afecta|impide|retras|riesgo|permit|mejor|evitar|cumplir|necesari|garantizar|atender|reducir|asegurar)/;
 
+/** Conectores fijos de las guías («Actualmente…», «Esto provoca…»): no cuentan como contenido. */
+const CONECTORES = /^(actualmente|hoy en dia|hoy|esto provoca|esto causa|esto genera|lo necesitamos para|lo necesitamos|necesitamos el servicio para|necesitamos|si no se contrata|si no se compra|si no se atiende|el beneficio esperado es|el proyecto busca|queremos conocer|se requiere)\b[\s,:]*/;
+
+/** Oraciones del texto sin los conectores de la guía. */
+function contenidoDeOraciones(s: string): { oracion: string; contenido: string }[] {
+  return s.split(/(?<=[.!?;])\s+|\n+/).map((o) => o.trim()).filter(Boolean)
+    .map((o) => ({ oracion: o.replace(/[.!?;]+$/, ""), contenido: norm(o).replace(/[.!?¡¿,;:]+/g, " ").replace(/\s+/g, " ").trim().replace(CONECTORES, "").trim() }));
+}
+
+/** Palabras repetidas seguidas («para para»), salvo números. */
+function repetidas(s: string): string | null {
+  const m = norm(s).match(/\b([a-zñ]{2,})\s+\1\b/);
+  return m ? m[1] : null;
+}
+
 function elementos(campo: CampoTexto, necesidad: NecesidadTipo | ""): Elemento[] {
   switch (campo) {
     case "problema":
@@ -180,6 +195,7 @@ export function ordenarRedaccion(texto: string, campo: CampoTexto = "parrafo"): 
   let s = texto.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
   if (!s) return s;
   for (const [re, v] of ABREVIATURAS) s = s.replace(re, v);
+  s = s.replace(/(^|[^\p{L}])(\p{L}{2,})(\s+\2)+(?=[^\p{L}]|$)/giu, "$1$2"); // «para para» → «para»
   s = s.replace(/([!?¡¿])\1+/g, "$1").replace(/\.{4,}/g, "...").replace(/,{2,}/g, ",").replace(/\s+([,.;:!?])/g, "$1").replace(/([,;:])(?=\p{L})/gu, "$1 ");
   const letras = s.replace(/[^\p{L}]/gu, "");
   const mayus = letras.replace(/[^\p{Lu}]/gu, "").length;
@@ -215,6 +231,14 @@ export function evaluarTexto(texto: string, campo: CampoTexto, necesidad: Necesi
         : CAMPOS_CON_NO_SE.has(campo) ? `«${s}» no le dice a Compras lo que necesitas. Escríbelo con tus palabras, elige una sugerencia o marca «No lo sé todavía».`
         : `«${s}» no le dice a Compras lo que necesitas. Este dato es esencial y no puede quedar como «No lo sé»: elige una de las sugerencias de un clic (+ …) o escríbelo con tus palabras.` };
 
+  // Una parte del texto que no dice nada («Esto provoca ninguno», «Lo necesitamos para nada»)
+  if (campo !== "titulo") {
+    const vacia = contenidoDeOraciones(s).find((x) => !x.contenido || EVASIVAS.has(x.contenido) || /^(a |para |con |de |por )?(nada|nadie|ninguno|ninguna|nada en especial)$/.test(x.contenido));
+    if (vacia)
+      return { ...base, nivel: "evasivo", puntaje: 10, bloquea: true,
+        mensaje: `«${vacia.oracion}» no explica nada. ${CAMPOS_CON_NO_SE.has(campo) || !obligatorio ? "Complétalo con información real." : "Este dato es esencial: complétalo con información real o usa las opciones de un clic."}` };
+  }
+
   const ilegible = diagnosticoLegibilidad(s);
   if (ilegible)
     return { ...base, nivel: "ilegible", puntaje: 5, bloquea: true, mensaje: `No se entiende el texto: ${ilegible.toLowerCase()} Escríbelo con tus palabras o usa la guía.` };
@@ -238,10 +262,15 @@ export function evaluarTexto(texto: string, campo: CampoTexto, necesidad: Necesi
 
   const els = elementos(campo, necesidad);
   if (els.length) {
-    const faltan = els.filter((x) => !x.patron.test(norm(s)));
+    // Los conectores de la guía («Actualmente», «Esto provoca», «Lo necesitamos para») no cuentan como contenido
+    const contenido = contenidoDeOraciones(s).map((x) => x.contenido).join(". ");
+    const faltan = els.filter((x) => !x.patron.test(contenido));
     consejos.push(...faltan.map((x) => x.consejo));
     puntaje += Math.round(25 * (1 - faltan.length / els.length));
   } else if (campo !== "titulo") puntaje += 15;
+
+  const rep = repetidas(s);
+  if (rep) { consejos.unshift(`Revisa la redacción: «${rep} ${rep}» está repetido.`); puntaje -= 30; }
 
   const vagas = VAGAS.filter(([re]) => re.test(norm(s))).map(([, v]) => v);
   if (vagas.length) consejos.push(`Evita términos generales como ${vagas.slice(0, 2).join(" o ")}: di cuáles y cuántos.`);

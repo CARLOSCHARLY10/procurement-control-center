@@ -100,3 +100,25 @@ describe("descripción y datos guardados", () => {
       .toEqual([{ descripcion: "Vigilancia", cantidad: 12, unidad: "MES", precio_estimado: 1200 }]);
   });
 });
+
+describe("compras urgentes: correo obligatorio y aprobación clasificada", () => {
+  const faltas = (s: EstadoAsistente, tipos?: string[]) =>
+    revisar(s, HOY, undefined, tipos?.length, tipos).filter((h) => h.tipo === "falta").map((h) => h.campo);
+  const urgente = (aprobacion: string, correos: string[] = []) =>
+    e({ urgente: true, correos_informar: correos, r: { ...estadoInicial().r, urg_aprobacion: aprobacion } });
+
+  it("una compra urgente sin correos a informar no puede enviarse", () => {
+    expect(faltas(urgente("EN_TRAMITE"))).toContain("correos_informar");
+    expect(faltas(urgente("EN_TRAMITE", ["gerencia@empresa.com"]))).not.toContain("correos_informar");
+    expect(faltas(e({ urgente: false }))).not.toContain("correos_informar");
+  });
+  it("si declara la aprobación de la gerencia exige un adjunto clasificado como tal", () => {
+    const s = urgente("GERENCIA_GENERAL", ["gerencia@empresa.com"]);
+    const avisos = (tipos: string[]) => revisar(s, HOY, undefined, tipos.length, tipos).filter((h) => h.campo === "adjuntos").map((h) => h.texto);
+    expect(avisos(["OTRO"]).join(" ")).toContain("«Aprobación de la gerencia»");
+    expect(avisos(["OTRO", "APROBACION_GERENCIA"])).toEqual([]);
+  });
+  it("si la aprobación está en trámite basta un respaldo cualquiera", () => {
+    expect(faltas(urgente("EN_TRAMITE", ["gerencia@empresa.com"]), ["OTRO"])).not.toContain("adjuntos");
+  });
+});

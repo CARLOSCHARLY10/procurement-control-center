@@ -17,6 +17,18 @@ export async function asignarComprador(_: EstadoFormulario, formData: FormData):
   return { ok: true, mensaje: "Comprador asignado. Se le notificó." };
 }
 
+export async function verificarAprobacion(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  await exigirRol(["JEFATURA"]);
+  const datos = z.object({ id: z.uuid(), confirmo: z.literal("si", "Confirme que revisó el documento") }).safeParse(Object.fromEntries(formData));
+  if (!datos.success) return { mensaje: datos.error.issues[0].message };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("solicitud_verificar_aprobacion", { p_id: datos.data.id });
+  if (error) return { mensaje: mensajeError(error) };
+  revalidatePath(`/solicitudes/${datos.data.id}`);
+  revalidatePath("/compras");
+  return { ok: true, mensaje: "Aprobación verificada. Ya puede asignar el comprador." };
+}
+
 const opcional = (max: number) => z.string().trim().max(max).transform((v) => (v === "" ? null : v));
 
 const esquemaCotizacion = z.object({

@@ -186,11 +186,21 @@ Para cada tema:
   - En todos los casos la cantidad va a la descripción, a la línea de la solicitud y al informe por correo.
 - Sin cambios de base de datos: el volumen y el motivo se guardan en las respuestas del asistente.
 
+### Correcciones del documento «Oportunidades de mejora herramienta digital» (14/12/2026)
+
+1. **Textos armados con la guía pero sin sentido.** «Actualmente nuevos equipos. Esto provoca ninguno. Lo necesitamos para para el area.» salía como «Clara» porque tenía las palabras de la guía. Ahora cada oración se revisa sin sus conectores («Actualmente», «Esto provoca», «Lo necesitamos para»…): si a una oración no le queda contenido, o lo que queda es «ninguno», «nada», «no sé»…, el texto se marca como respuesta evasiva y no deja avanzar. Las palabras repetidas («para para») se señalan y el botón «Ordenar redacción» las corrige (`src/lib/asistente/calidad.ts`).
+2. **Correo obligatorio en compras urgentes.** En una compra urgente «¿A quién debemos informar?» deja de ser opcional: sin al menos un correo no se avanza de la etapa 3, el servidor no envía si ningún correo es corporativo (usuario activo de la plataforma o dominio de `CORREO_DOMINIOS_PERMITIDOS`) y la base de datos rechaza el envío sin correos. El resumen se envía automáticamente al confirmar; si el SMTP aún no está configurado queda registrado como pendiente de configuración.
+3. **¿Cómo saber que el adjunto es una aprobación?** El sistema no puede saberlo solo, así que se hace en dos pasos:
+   - Nuevo tipo de documento «Aprobación de la gerencia». Si el solicitante responde que ya tiene la aprobación de la Gerencia General o Financiera, debe adjuntarla con ese tipo; con un «Otro documento» no avanza ni se envía.
+   - La Jefatura de Compras abre el documento y marca «Verifiqué la aprobación de la gerencia» (con una casilla de confirmación) en la ficha de la solicitud. Queda registrado quién y cuándo, en el historial y la auditoría. Hasta entonces no se puede asignar comprador: lo impide la base de datos, la ficha muestra el aviso y «Gestión de compras» marca la solicitud con «Verificar aprobación de la gerencia». Si el documento no es válido, la Jefatura no lo verifica y anula la solicitud indicando el motivo.
+   - Si el solicitante respondió «La estoy gestionando», basta un documento de respaldo y la solicitud sigue el flujo normal de aprobaciones.
+- **Base de datos:** migración `20261214000013_urgente_aprobacion_correo.sql` (aditiva): amplía los tipos de documento, agrega `aprobacion_gerencia_requiere_verificar`, `aprobacion_gerencia_verificada_por` y `aprobacion_gerencia_verificada_en` a `solicitudes` (sin permiso de escritura para los usuarios), la función `solicitud_verificar_aprobacion` (solo Jefatura) y dos disparadores (envío urgente y paso a gestión). Las solicitudes ya enviadas no cambian: la exigencia solo se marca en los envíos nuevos.
+
 ## 7. Pruebas
 
-- Base de datos (pgTAP): 314 de 314 (11 nuevas de correos).
-- Motor, calidad de textos, bloqueo por etapa y correo (Vitest): 122 de 122 (`npm test`).
-- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 16 de 16 de frases rápidas, cantidad, autocompletado y «No lo sé» en datos esenciales + 9 de 9 de ayuda técnica por tema + 12 de 12 de motivo, requisitos mínimos y cantidad en todos los caminos.
+- Base de datos (pgTAP): 327 de 327 (13 nuevas de compras urgentes: correo, aprobación clasificada y verificación).
+- Motor, calidad de textos, bloqueo por etapa y correo (Vitest): 129 de 129 (`npm test`).
+- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 16 de 16 de frases rápidas, cantidad, autocompletado y «No lo sé» en datos esenciales + 9 de 9 de ayuda técnica por tema + 12 de 12 de motivo, requisitos mínimos y cantidad en todos los caminos + 15 de 15 de las correcciones del documento de mejoras (texto sin sentido, correo obligatorio, aprobación clasificada y verificada por la Jefatura).
 - `npm run lint` y `npm run build` sin errores.
 
 ## 8. Pendientes

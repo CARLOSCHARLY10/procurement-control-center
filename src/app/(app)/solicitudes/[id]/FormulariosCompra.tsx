@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef } from "react";
-import { asignarComprador, guardarCotizacion } from "@/app/(app)/compras/acciones";
+import { asignarComprador, guardarCotizacion, verificarAprobacion } from "@/app/(app)/compras/acciones";
 import { cerrarSolicitud } from "@/app/(app)/ordenes/acciones";
 import { Aviso, Campo, Entrada, Selector } from "@/components/ui";
 import { BotonEnvio } from "@/components/BotonEnvio";
@@ -22,6 +22,21 @@ export function AsignarComprador({ id, compradores, actual }: { id: string; comp
       </Campo>
       {!compradores.length && <p className="text-xs text-slate-500">No hay usuarios activos con rol Comprador.</p>}
       <BotonEnvio textoEnviando="Asignando…">{actual ? "Reasignar comprador" : "Asignar comprador"}</BotonEnvio>
+    </form>
+  );
+}
+
+export function VerificarAprobacion({ id }: { id: string }) {
+  const [estado, accion] = useActionState(verificarAprobacion, null);
+  return (
+    <form action={accion} className="space-y-3">
+      {estado?.mensaje && <Aviso tipo={estado.ok ? "exito" : "error"}>{estado.mensaje}</Aviso>}
+      <input type="hidden" name="id" value={id} />
+      <label className="flex items-start gap-2 text-sm text-slate-800">
+        <input type="checkbox" name="confirmo" value="si" required className="mt-1" />
+        <span>Abrí el documento y confirmo que es la aprobación de la Gerencia General o Financiera para esta compra (remitente o firma, fecha y lo que se aprueba).</span>
+      </label>
+      <BotonEnvio textoEnviando="Registrando…">Verifiqué la aprobación de la gerencia</BotonEnvio>
     </form>
   );
 }

@@ -8,7 +8,7 @@ import { Adjuntos } from "@/components/Adjuntos";
 import { descartarCotizacion } from "@/app/(app)/compras/acciones";
 import { AsignarComprador, CerrarSolicitud, NuevaCotizacion } from "./FormulariosCompra";
 
-type Solicitud = { id: string; estado: string; comprador_id: string | null; solicitante_id: string; monto_estimado: number; moneda: string; categoria_id: string };
+type Solicitud = { id: string; estado: string; aprobacion_gerencia_requiere_verificar?: boolean; aprobacion_gerencia_verificada_en?: string | null; comprador_id: string | null; solicitante_id: string; monto_estimado: number; moneda: string; categoria_id: string };
 type Cotizacion = {
   id: string; numero_proveedor: string | null; fecha: string; validez_hasta: string | null; monto: number; moneda: string;
   plazo_entrega_dias: number | null; condiciones_pago: string | null; observaciones: string | null; seleccionada: boolean; activo: boolean;
@@ -53,7 +53,11 @@ export async function GestionCompra({ s, sesion }: { s: Solicitud; sesion: Sesio
         <p className="mb-3 text-sm">
           {comprador ? <strong>{(comprador as { nombre_completo: string }).nombre_completo}</strong> : <span className="text-slate-500">Sin asignar</span>}
         </p>
-        {esJefatura && ["APROBADA", "EN_GESTION"].includes(s.estado) && (
+        {esJefatura && s.estado === "APROBADA" && s.aprobacion_gerencia_requiere_verificar && !s.aprobacion_gerencia_verificada_en ? (
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-falta-verificar>
+            Compra urgente: primero verifique la aprobación de la gerencia (tarjeta «Aprobación de la gerencia»). Después podrá asignar el comprador.
+          </p>
+        ) : esJefatura && ["APROBADA", "EN_GESTION"].includes(s.estado) && (
           <AsignarComprador
             id={s.id}
             compradores={listaCompradores}

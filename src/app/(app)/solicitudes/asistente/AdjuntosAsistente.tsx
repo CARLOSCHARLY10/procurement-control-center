@@ -17,7 +17,9 @@ const icono = (mime: string) => (mime.startsWith("image/") ? "🖼️" : mime ==
  * descripción por archivo, quitar o reemplazar antes de enviar. Cada archivo se
  * guarda en el almacenamiento privado, ligado al borrador, con autor y fecha.
  */
-export function AdjuntosAsistente({ solicitudId, alCambiar }: { solicitudId: string; alCambiar: (n: number) => void }) {
+const tiposDe = (l: AdjuntoAsistente[]) => l.map((x) => x.tipo_documento ?? "OTRO");
+
+export function AdjuntosAsistente({ solicitudId, alCambiar }: { solicitudId: string; alCambiar: (n: number, tipos: string[]) => void }) {
   const [lista, setLista] = useState<AdjuntoAsistente[]>([]);
   const [cola, setCola] = useState<EnCola[]>([]);
   const [rechazos, setRechazos] = useState<string[]>([]);
@@ -29,11 +31,11 @@ export function AdjuntosAsistente({ solicitudId, alCambiar }: { solicitudId: str
   async function recargar() {
     const l = await adjuntosDelBorrador(solicitudId);
     setLista(l);
-    alCambiar(l.length);
+    alCambiar(l.length, tiposDe(l));
   }
   useEffect(() => {
     let vigente = true;
-    adjuntosDelBorrador(solicitudId).then((l) => { if (vigente) { setLista(l); alCambiar(l.length); } });
+    adjuntosDelBorrador(solicitudId).then((l) => { if (vigente) { setLista(l); alCambiar(l.length, tiposDe(l)); } });
     return () => { vigente = false; };
   }, [solicitudId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -79,7 +81,9 @@ export function AdjuntosAsistente({ solicitudId, alCambiar }: { solicitudId: str
 
   async function guardarDescripcion(a: AdjuntoAsistente, cambios: Partial<AdjuntoAsistente>) {
     const nuevo = { ...a, ...cambios };
-    setLista((l) => l.map((x) => (x.id === a.id ? nuevo : x)));
+    const nueva = lista.map((x) => (x.id === a.id ? nuevo : x));
+    setLista(nueva);
+    alCambiar(nueva.length, tiposDe(nueva));
     await describirAdjunto(a.id, nuevo.descripcion ?? "", nuevo.tipo_documento ?? "OTRO");
   }
 

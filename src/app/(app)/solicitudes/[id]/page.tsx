@@ -12,6 +12,7 @@ import { EstadoSolicitud } from "@/components/EstadoSolicitud";
 import { Aviso, Celda, Etiqueta, Tabla, Tarjeta } from "@/components/ui";
 import { Anular, Decidir, Duplicar, Enviar } from "./AccionesSolicitud";
 import { GestionCompra } from "./GestionCompra";
+import { AprobacionGerencia } from "./AprobacionGerencia";
 import { ValidacionTecnica } from "./ValidacionTecnica";
 import { FichaTecnica } from "./FichaTecnica";
 import { Requerimiento } from "./Requerimiento";
@@ -131,6 +132,8 @@ export default async function FichaSolicitud({ params, searchParams }: PageProps
           {s.estado === "EN_GESTION" && s.comprador_id !== sesion.usuarioId && (esSolicitante || tieneAlguno(sesion, ["APROBADOR"])) && (
             <ValidacionTecnica solicitudId={id} puedeValidar />
           )}
+
+          <AprobacionGerencia s={s} sesion={sesion} />
 
           <GestionCompra s={s} sesion={sesion} />
 
