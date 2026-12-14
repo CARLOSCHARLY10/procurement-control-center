@@ -207,11 +207,21 @@ Para cada tema:
 - Fuentes consultadas para el contenido: guía de redacción de especificaciones del gobierno de Victoria (Australia), manual de fichas técnicas del SERCOP (Ecuador) y el manual de gestión de categorías indirectas de Umbrex. Son menús genéricos: sin marcas, precios ni proveedores.
 - Sin cambios de base de datos.
 
+### Registro abierto para solicitantes (14/12/2026, etapa de pruebas)
+
+- **Crear cuenta** (`/registro`, enlace en la pantalla de ingreso): nombre, correo y contraseña segura. Entra directo a «Nueva solicitud», sin código de verificación.
+- **Rol automático:** la base de datos asigna solo el rol Solicitante a quien se registra solo. No puede elegir su área ni su cargo. Aprobador, Comprador, Jefatura, Auditor y Administración los sigue asignando el administrador, con verificación en dos pasos obligatoria. Los usuarios invitados o creados desde el panel no reciben rol automático.
+- **Antes de producción (pendiente):** restringir el registro a los correos de la empresa. Basta un dominio en `registro_dominios`, desde el SQL Editor de Supabase:
+  `insert into public.registro_dominios (dominio) values ('miempresa.com');`
+  Con la tabla vacía se acepta cualquier correo, que es lo que rige en la etapa de pruebas. La regla se valida en la base de datos, así que también aplica si alguien llama a la API de Auth directamente. Conviene además volver a activar «Confirm email» cuando el SMTP corporativo esté configurado.
+- **Supabase (panel):** Authentication → Sign In / Providers → activar «Allow new users to sign up». Para que entren sin confirmar el correo durante las pruebas, desactivar «Confirm email». Si se deja activo, se envía un enlace de confirmación que lleva directo a «Nueva solicitud».
+- **Base de datos:** migración `20261214000014_autorregistro_solicitantes.sql` (aditiva). Agrega la tabla `registro_dominios` (solo administradores, con auditoría), la validación previa a crear el usuario, el rol automático en `app.crear_perfil_desde_auth` y la función `registro_permitido`.
+
 ## 7. Pruebas
 
-- Base de datos (pgTAP): 327 de 327 (sin cambios en esta ronda).
+- Base de datos (pgTAP): 338 de 338 (11 nuevas de autorregistro).
 - Motor, calidad de textos, bloqueo por etapa, correo y textos derivados (Vitest): 138 de 138 (`npm test`).
-- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 16 de 16 de frases rápidas, cantidad, autocompletado y «No lo sé» en datos esenciales + 9 de 9 de ayuda técnica por tema + 12 de 12 de motivo, requisitos mínimos y cantidad en todos los caminos + 15 de 15 de las correcciones del documento de mejoras (texto sin sentido, correo obligatorio, aprobación clasificada y verificada por la Jefatura) + 14 de 14 de sugerencias que se actualizan y nuevos tipos de compra.
+- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 16 de 16 de frases rápidas, cantidad, autocompletado y «No lo sé» en datos esenciales + 9 de 9 de ayuda técnica por tema + 12 de 12 de motivo, requisitos mínimos y cantidad en todos los caminos + 15 de 15 de las correcciones del documento de mejoras (texto sin sentido, correo obligatorio, aprobación clasificada y verificada por la Jefatura) + 14 de 14 de sugerencias que se actualizan y nuevos tipos de compra + 5 de 5 de registro abierto.
 - `npm run lint` y `npm run build` sin errores.
 
 ## 8. Pendientes
@@ -223,6 +233,7 @@ Para cada tema:
 - Configurar el umbral de licitación desde pantalla (hoy está en `app.umbral_licitacion()`).
 - Validar el alcance de la regla de fraccionamiento (90 días, misma área y categoría) con la Jefatura.
 - Calidad de textos: el diccionario de respuestas evasivas y los elementos clave se ajustan en `src/lib/asistente/calidad.ts`; convendría revisarlos con Compras tras las primeras semanas de uso.
+- Registro abierto: antes de producción, agregar el dominio de la empresa en `registro_dominios` y reactivar «Confirm email».
 - Correo corporativo: TI debe configurar el SMTP corporativo y `CORREO_DOMINIOS_PERMITIDOS` en producción; hasta entonces los informes quedan como pendientes de configuración.
 - Frases rápidas: conviene revisar con Compras la lista de `MULETILLAS` en `src/lib/asistente/catalogo.ts`.
 - Empresa del grupo: la plataforma aún no maneja varias empresas; el resumen muestra "Grupo Consenso".
