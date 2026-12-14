@@ -40,7 +40,7 @@ export async function AprobacionGerencia({ s, sesion }: { s: Solicitud; sesion: 
             {(verificador as { nombre_completo: string } | null)?.nombre_completo ?? "Jefatura de Compras"} revisó el documento el {fechaHora(s.aprobacion_gerencia_verificada_en!)}.
           </p>
         ) : (
-          <p className="text-slate-700">Compra urgente: el solicitante indicó que la gerencia ya la aprobó. La Jefatura de Compras debe revisar el documento antes de asignar el analista de compras.</p>
+          <p className="text-slate-700">Compra urgente: el solicitante indicó que la gerencia ya la aprobó. La Jefatura de Compras debe revisar el documento antes de gestionar la compra.</p>
         )}
         <div>
           <p className="text-xs font-medium text-slate-600">Documento clasificado como «Aprobación de la gerencia» (ábralo en «Documentos adjuntos»):</p>

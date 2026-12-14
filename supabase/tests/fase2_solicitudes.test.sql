@@ -3,6 +3,10 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(47);
 
+-- Estas pruebas cubren el flujo de aprobadores por reglas (se puede reactivar).
+-- El flujo con el Analista de Compras se prueba en fase12_aprobacion_analista.
+update public.configuracion_flujo set aprobacion_por_analista = false;
+
 -- ---------------------------------------------------------------------------
 -- Datos de prueba
 -- ---------------------------------------------------------------------------

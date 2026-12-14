@@ -64,7 +64,7 @@ select is((select count(*)::int from public.solicitudes where id = '34000000-000
 select pg_temp.como('33000000-0000-0000-0000-000000000002');
 select is((select count(*)::int from public.compradores_disponibles()), 2, 'La Jefatura ve los compradores disponibles');
 select throws_like($$select public.solicitud_asignar('34000000-0000-0000-0000-000000000001', '33000000-0000-0000-0000-000000000001')$$,
-  '%no es un comprador activo%', 'No se puede asignar a alguien sin rol Comprador');
+  '%no es un analista de compras activo%', 'No se puede asignar a alguien sin rol Comprador');
 select lives_ok($$select public.solicitud_asignar('34000000-0000-0000-0000-000000000001', '33000000-0000-0000-0000-000000000003')$$,
   'La Jefatura asigna el comprador');
 reset role;

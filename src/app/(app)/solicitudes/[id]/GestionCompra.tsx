@@ -18,8 +18,8 @@ type Cotizacion = {
 };
 
 /** Sección de compra de la ficha de solicitud: comprador, cotizaciones y órdenes de compra. */
-export async function GestionCompra({ s, sesion }: { s: Solicitud; sesion: Sesion }) {
-  if (!["APROBADA", "EN_GESTION"].includes(s.estado) && !s.comprador_id) return null;
+export async function GestionCompra({ s, sesion, enRevisionAnalista = false }: { s: Solicitud; sesion: Sesion; enRevisionAnalista?: boolean }) {
+  if (!["APROBADA", "EN_GESTION"].includes(s.estado) && !s.comprador_id && !enRevisionAnalista) return null;
   const supabase = await crearClienteServidor();
   const esJefatura = tieneAlguno(sesion, ["JEFATURA"]);
   const esComprador = s.comprador_id === sesion.usuarioId && tieneAlguno(sesion, ["COMPRADOR"]);
@@ -53,11 +53,20 @@ export async function GestionCompra({ s, sesion }: { s: Solicitud; sesion: Sesio
         <p className="mb-3 text-sm">
           {comprador ? <strong>{(comprador as { nombre_completo: string }).nombre_completo}</strong> : <span className="text-slate-500">Sin asignar</span>}
         </p>
-        {esJefatura && s.estado === "APROBADA" && s.aprobacion_gerencia_requiere_verificar && !s.aprobacion_gerencia_verificada_en ? (
+        {enRevisionAnalista && (
+          <p className="mb-3 text-xs text-slate-600">
+            {s.comprador_id ? "Revisa la solicitud con la ayuda de Compras y decide si la aprueba, la devuelve con preguntas o la rechaza." : "La categoría no tiene un analista por defecto: la Jefatura de Compras debe asignar quién la revisa y aprueba."}
+          </p>
+        )}
+        {esJefatura && s.estado === "APROBADA" && s.comprador_id && s.aprobacion_gerencia_requiere_verificar && !s.aprobacion_gerencia_verificada_en ? (
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-falta-verificar>
+            Compra urgente aprobada por el analista: verifique la aprobación de la gerencia (tarjeta «Aprobación de la gerencia») y pasará a gestión de compra.
+          </p>
+        ) : esJefatura && s.estado === "APROBADA" && s.aprobacion_gerencia_requiere_verificar && !s.aprobacion_gerencia_verificada_en ? (
           <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-falta-verificar>
             Compra urgente: primero verifique la aprobación de la gerencia (tarjeta «Aprobación de la gerencia»). Después podrá asignar el analista de compras.
           </p>
-        ) : esJefatura && ["APROBADA", "EN_GESTION"].includes(s.estado) && (
+        ) : esJefatura && (["APROBADA", "EN_GESTION"].includes(s.estado) || enRevisionAnalista) && (
           <AsignarComprador
             id={s.id}
             compradores={listaCompradores}
@@ -66,7 +75,7 @@ export async function GestionCompra({ s, sesion }: { s: Solicitud; sesion: Sesio
         )}
       </Tarjeta>
 
-      {veCotizaciones && s.estado !== "APROBADA" && (
+      {veCotizaciones && !["APROBADA", "EN_APROBACION"].includes(s.estado) && (
         <Tarjeta
           titulo="Cotizaciones"
           acciones={cots.some((c) => c.activo) && (

@@ -14,7 +14,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
   const esComprador = sesion.roles.includes("COMPRADOR");
   const recibe = sesion.roles.some((r) => r === "SOLICITANTE" || r === "APROBADOR");
   const hoy = hoyEcuador();
-  const [{ count: noLeidas }, { data: pendientes }, { count: porAsignar }, { count: asignadas }, { data: ocPorAprobar }, { data: porRecibir }, { count: atrasadas }] = await Promise.all([
+  const [{ count: noLeidas }, { data: pendientes }, { count: porAsignar }, { count: asignadas }, { data: ocPorAprobar }, { data: porRecibir }, { count: atrasadas }, { data: sinAnalista }] = await Promise.all([
     supabase.from("notificaciones").select("id", { count: "exact", head: true }).eq("leida", false),
     supabase.rpc("mis_aprobaciones_pendientes"),
     esJefatura ? supabase.from("solicitudes").select("id", { count: "exact", head: true }).eq("estado", "APROBADA") : Promise.resolve({ count: 0 }),
@@ -27,11 +27,12 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
           return esJefatura ? q : q.eq("comprador_id", sesion.usuarioId);
         })()
       : Promise.resolve({ count: 0 }),
+    esJefatura ? supabase.rpc("solicitudes_sin_analista") : Promise.resolve({ data: [] }),
   ]);
   const contadores: Record<string, number> = {
     "/notificaciones": noLeidas ?? 0,
     "/aprobaciones": (pendientes ?? []).length,
-    "/compras": (porAsignar ?? 0) + (asignadas ?? 0) + (ocPorAprobar ?? []).length,
+    "/compras": (porAsignar ?? 0) + (asignadas ?? 0) + (ocPorAprobar ?? []).length + (sinAnalista ?? []).length,
     "/recepciones": (porRecibir ?? []).length,
     "/seguimiento": atrasadas ?? 0,
   };
