@@ -212,3 +212,23 @@ describe("«No lo sé» solo donde tiene sentido", () => {
     for (const x of ["No lo sé todavía", "ni idea", "desconozco", "por confirmar"]) expect(evaluarTexto(x, "titulo").nivel).toBe("evasivo");
   });
 });
+
+describe("textos armados con la guía pero sin sentido", () => {
+  it("«Esto provoca ninguno» no es una respuesta: bloquea", () => {
+    const c = evaluarTexto("Actualmente nuevos equipos. Esto provoca ninguno. Lo necesitamos para para el area.", "problema", "PRODUCTO");
+    expect(c.nivel).toBe("evasivo");
+    expect(c.bloquea).toBe(true);
+    expect(c.mensaje).toMatch(/Esto provoca ninguno/);
+  });
+  it("los conectores de la guía no cuentan como contenido y la palabra repetida baja la calificación", () => {
+    const c = evaluarTexto("Actualmente nuevos equipos. Esto provoca retrasos. Lo necesitamos para para el area.", "problema", "PRODUCTO");
+    expect(c.nivel).toBe("general");
+    expect(c.consejos[0]).toMatch(/«para para» está repetido/);
+  });
+  it("la redacción ordenada quita la palabra repetida", () => {
+    expect(ordenarRedaccion("lo necesitamos para para el area de ventas")).toBe("Lo necesitamos para el area de ventas.");
+  });
+  it("un problema bien explicado con la guía sigue siendo claro", () => {
+    expect(evaluarTexto("Actualmente los equipos tienen 7 años y se bloquean. Esto provoca retrasos en la atención. Lo necesitamos para atender clientes.", "problema", "PRODUCTO").nivel).toBe("clara");
+  });
+});

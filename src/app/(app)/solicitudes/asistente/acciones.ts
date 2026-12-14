@@ -83,9 +83,17 @@ export async function enviarAsistente(estado: EstadoAsistente): Promise<Resultad
   if (r.error || !r.id) return r;
   // Misma revisión que ve el solicitante: no se envía con datos obligatorios incompletos o poco claros
   // (los marcados como «No lo sé todavía» y el presupuesto desconocido sí se aceptan)
-  const faltas = revisar(estado, hoyEcuador()).filter((h) => h.tipo === "falta");
-  if (faltas.length) return { id: r.id, error: `Completa antes de enviar: ${faltas.map((h) => h.texto).join(" · ")}` };
   const supabase = await crearClienteServidor();
+  const { data: docs } = await supabase.from("adjuntos").select("tipo_documento").eq("entidad", "SOLICITUD").eq("registro_id", r.id).eq("activo", true).eq("cargado", true);
+  const tipos = (docs ?? []).map((d) => String(d.tipo_documento ?? "OTRO"));
+  const faltas = revisar(estado, hoyEcuador(), undefined, tipos.length, tipos).filter((h) => h.tipo === "falta");
+  if (faltas.length) return { id: r.id, error: `Completa antes de enviar: ${faltas.map((h) => h.texto).join(" · ")}` };
+  // Compra urgente: el resumen se envía obligatoriamente, así que debe haber al menos un correo corporativo
+  if (estado.urgente) {
+    const { permitidos, rechazados } = await destinatariosCorporativos(estado.correos_informar ?? []);
+    if (!permitidos.length)
+      return { id: r.id, error: `En una compra urgente el resumen se envía obligatoriamente: agrega al menos un correo corporativo (Gerencia General o Financiera, o tu jefatura).${rechazados.length ? ` No son corporativos: ${rechazados.join(", ")}.` : ""}` };
+  }
   const { data, error } = await supabase.rpc("solicitud_enviar", { p_id: r.id });
   // Sin revalidar ante un error: la pantalla del asistente debe conservar lo escrito y mostrar el motivo
   if (error) return { id: r.id, error: mensajeError(error) };
@@ -99,15 +107,22 @@ export async function enviarAsistente(estado: EstadoAsistente): Promise<Resultad
  * Envía el resumen a las personas a informar. Solo a correos corporativos: usuarios activos de la plataforma o
  * dominios listados en CORREO_DOMINIOS_PERMITIDOS. Cada intento queda registrado en correos_resumen.
  */
-async function informarPorCorreo(id: string, codigo: string, e: EstadoAsistente, sesion: Awaited<ReturnType<typeof exigirSesion>>) {
-  const correos = [...new Set((e.correos_informar ?? []).map((c) => correoValido(c)).filter((c): c is string => !!c))];
-  if (!correos.length) return;
+/** Separa los correos corporativos (usuarios activos o dominios configurados) de los demás. */
+async function destinatariosCorporativos(lista: string[]) {
+  const correos = [...new Set(lista.map((c) => correoValido(c)).filter((c): c is string => !!c))];
+  if (!correos.length) return { correos, permitidos: [] as string[], rechazados: [] as string[] };
   const supabase = await crearClienteServidor();
   const { data: usuarios } = await supabase.from("perfiles").select("email").eq("activo", true).in("email", correos);
   const internos = new Set((usuarios ?? []).map((u) => String(u.email).toLowerCase()));
   const dominios = dominiosConfigurados(process.env.CORREO_DOMINIOS_PERMITIDOS);
   const permitidos = correos.filter((c) => internos.has(c) || dominioPermitido(c, dominios));
-  const rechazados = correos.filter((c) => !permitidos.includes(c));
+  return { correos, permitidos, rechazados: correos.filter((c) => !permitidos.includes(c)) };
+}
+
+async function informarPorCorreo(id: string, codigo: string, e: EstadoAsistente, sesion: Awaited<ReturnType<typeof exigirSesion>>) {
+  const { correos, permitidos, rechazados } = await destinatariosCorporativos(e.correos_informar ?? []);
+  if (!correos.length) return;
+  const supabase = await crearClienteServidor();
 
   const [{ data: cat }, { data: crit }, { data: area }, { count }] = await Promise.all([
     e.categoria_id ? supabase.from("categorias_compra").select("nombre").eq("id", e.categoria_id).maybeSingle() : Promise.resolve({ data: null }),

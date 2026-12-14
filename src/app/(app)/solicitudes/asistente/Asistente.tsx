@@ -6,7 +6,7 @@ import {
   OPCIONES_PLANIFICACION, OPCIONES_VALOR, ORIENTACION, UNIDADES, type NecesidadTipo, type Pregunta,
 } from "@/lib/asistente/catalogo";
 import {
-  apoyoRecomendado, bloqueosDelPaso, componerImpacto, componerJustificacion, estadoInicial, nombreAprobacionUrgencia, OBLIGATORIAS, primeraEtapaIncompleta, evaluarLicitacion, generarDescripcion, generarEspecificaciones, montoTotal, necesidadSugerida, normalizar,
+  apoyoRecomendado, declaraAprobacion, bloqueosDelPaso, componerImpacto, componerJustificacion, estadoInicial, nombreAprobacionUrgencia, OBLIGATORIAS, primeraEtapaIncompleta, evaluarLicitacion, generarDescripcion, generarEspecificaciones, montoTotal, necesidadSugerida, normalizar,
   pendientesDeConfirmar, preguntasCondicionales, CON_ITEMS, CON_VOLUMEN, VOLUMEN_OBLIGATORIO, textoCantidad, recomendarEstudio, revisar, temasDetectados, tipoRecomendado, type EstadoAsistente, type Hallazgo,
 } from "@/lib/asistente/motor";
 import { diasCompra, fechaLegible, sumarDiasHabiles, type CategoriaFicha, type CriterioPrioridad, type Plazo } from "@/lib/plazos";
@@ -253,6 +253,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
   const [orientar, setOrientar] = useState(false);
   const [guardado, setGuardado] = useState<{ cuando?: string; error?: string; guardando?: boolean }>({});
   const [adjuntos, setAdjuntos] = useState(adjuntosIniciales);
+  const [tiposAdjuntos, setTiposAdjuntos] = useState<string[] | undefined>(undefined);
   const [recuperable, setRecuperable] = useState<{ estado: EstadoAsistente; fecha: string } | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [revisado, setRevisado] = useState(!!inicial);
@@ -318,9 +319,9 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
   const tipoPlazo = e.tipo_compra || recomendado.tipo;
   const dias = diasCompra(plazos, e.urgente ? "URGENTE" : "NORMAL", tipoPlazo, categoria);
   const minima = sumarDiasHabiles(hoy, dias);
-  const hallazgos = revisar(e, hoy, minima, adjuntos);
+  const hallazgos = revisar(e, hoy, minima, adjuntos, tiposAdjuntos);
   // Lo que impide pasar de esta etapa (en la última: lo que impide enviar)
-  const bloqueosPaso = bloqueosDelPaso(e, hoy, e.paso, minima, adjuntos);
+  const bloqueosPaso = bloqueosDelPaso(e, hoy, e.paso, minima, adjuntos, tiposAdjuntos);
   const faltanParaEnviar = hallazgos.filter((h) => h.tipo === "falta");
   const [intento, setIntento] = useState<number | null>(null);
   const errores = new Map(intento === e.paso ? bloqueosPaso.filter((b) => b.campo).map((b) => [b.campo!, b.texto] as const) : []);
@@ -360,12 +361,12 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
 
   /** Avanza solo si los datos obligatorios de la etapa están completos y claros. */
   async function avanzar(destino = e.paso + 1) {
-    const incompleta = primeraEtapaIncompleta(e, hoy, destino, minima, adjuntos);
+    const incompleta = primeraEtapaIncompleta(e, hoy, destino, minima, adjuntos, tiposAdjuntos);
     if (incompleta === null) { setIntento(null); await ir(destino); return; }
     if (incompleta !== e.paso) await ir(incompleta);
     else if (e.titulo.trim().length >= 3) void guardar(e.paso); // se guarda el avance aunque no pueda continuar
     setIntento(incompleta);
-    señalar(revisar(e, hoy, minima, adjuntos).find((h) => h.tipo === "falta" && h.paso === incompleta)?.campo);
+    señalar(revisar(e, hoy, minima, adjuntos, tiposAdjuntos).find((h) => h.tipo === "falta" && h.paso === incompleta)?.campo);
   }
 
   /** Desde el resumen: ir a la etapa de un dato pendiente y marcarlo. */
@@ -740,10 +741,10 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                       </label>
                       <GuiaTexto compacto valor={e.impacto_no_compra} campo="impacto_no_compra" aplicar={(v) => cambiar({ impacto_no_compra: v })} />
                     </Campo>
-                    <Campo campo="correos_informar" etiqueta="¿A quién debemos informar?" opcional porque="Por ejemplo, a la Gerencia General o Financiera y a tu jefatura. Al enviar la solicitud les llegará automáticamente un resumen.">
+                    <Campo campo="correos_informar" etiqueta="¿A quién debemos informar?" porque="En una compra urgente es obligatorio: agrega el correo corporativo de la Gerencia General o Financiera y de tu jefatura. Al enviar la solicitud les llegará automáticamente un resumen.">
                       <CorreosInformar valor={e.correos_informar} cambiar={(v) => cambiar({ correos_informar: v })} />
                     </Campo>
-                    <Aviso tono="alerta">Una compra urgente necesita un documento de respaldo. Podrás adjuntarlo en la etapa 6.</Aviso>
+                    <Aviso tono="alerta">Una compra urgente necesita un documento de respaldo. Podrás adjuntarlo en la etapa 6.{declaraAprobacion(e) ? " Como indicaste que la gerencia ya aprobó, adjunta esa aprobación y clasifícala como «Aprobación de la gerencia»: la Jefatura de Compras la verificará antes de gestionar la compra." : ""}</Aviso>
                   </div>
                 )}
               </Bloque>
@@ -873,7 +874,14 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                   <ul className="mt-1 list-disc pl-5 text-slate-700">{[...new Set(fichas.flatMap((f) => f.adjuntos))].map((d) => <li key={d}>{d}</li>)}</ul>
                 </div>
               )}
-              {e.id ? <AdjuntosAsistente solicitudId={e.id} alCambiar={setAdjuntos} /> : <Aviso tono="alerta">Para adjuntar archivos primero indica qué necesitas en la etapa 2.</Aviso>}
+              {declaraAprobacion(e) && (
+                <Aviso tono={tiposAdjuntos?.includes("APROBACION_GERENCIA") ? "exito" : "alerta"}>
+                  {tiposAdjuntos?.includes("APROBACION_GERENCIA")
+                    ? "Adjuntaste la aprobación de la gerencia. La Jefatura de Compras la verificará antes de gestionar la compra."
+                    : "Indicaste que la gerencia ya aprobó esta compra urgente: adjunta el correo o documento firmado y elige el tipo «Aprobación de la gerencia» en la lista. La Jefatura de Compras lo verificará antes de gestionar la compra."}
+                </Aviso>
+              )}
+              {e.id ? <AdjuntosAsistente solicitudId={e.id} alCambiar={(n, tipos) => { setAdjuntos(n); setTiposAdjuntos(tipos); }} /> : <Aviso tono="alerta">Para adjuntar archivos primero indica qué necesitas en la etapa 2.</Aviso>}
               <p className="text-xs text-slate-500">Los archivos se guardan en el almacenamiento privado de la plataforma, ligados a esta solicitud, con tu nombre y la fecha. Solo los ven quienes pueden ver la solicitud.</p>
             </Bloque>
           )}
@@ -1022,7 +1030,7 @@ function Resumen({ e, cambiar, ir, corregir, centros, categorias, criterios, usu
         {e.descripcion_editada !== null && <GuiaTexto valor={e.descripcion_editada} campo="descripcion" necesidad={e.necesidad_tipo} compacto aplicar={(v) => cambiar({ descripcion_editada: v })} />}
         {e.descripcion_editada !== null && <button type="button" className="text-xs text-blue-700 underline" onClick={() => cambiar({ descripcion_editada: null })}>Volver a la descripción generada</button>}
       </Bloque>
-      <Bloque campos={["correos_informar"]} titulo="Personas a informar por correo" descripcion="Opcional. Al confirmar y enviar, les llegará automáticamente un resumen de esta solicitud.">
+      <Bloque campos={["correos_informar"]} titulo="Personas a informar por correo" descripcion={e.urgente ? "Obligatorio en compras urgentes. Al confirmar y enviar, les llegará automáticamente un resumen de esta solicitud." : "Opcional. Al confirmar y enviar, les llegará automáticamente un resumen de esta solicitud."}>
         <CorreosInformar valor={e.correos_informar} cambiar={(v) => cambiar({ correos_informar: v })} />
         <details className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
           <summary className="cursor-pointer font-medium text-blue-800">Ver el resumen que recibirán</summary>

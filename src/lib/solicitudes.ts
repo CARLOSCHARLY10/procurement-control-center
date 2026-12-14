@@ -40,6 +40,7 @@ export const ACCIONES_HISTORIAL: Record<string, string> = {
   ENVIAR_APROBACION: "Enviada a aprobación de Jefatura (excede lo aprobado)",
   ADJUDICAR: "Oferta adjudicada",
   RETIRAR_ADJUDICACION: "Adjudicación retirada",
+  VERIFICAR_APROBACION_GERENCIA: "Aprobación de la gerencia verificada por Compras",
 };
 
 export function accionHistorial(accion: string) {

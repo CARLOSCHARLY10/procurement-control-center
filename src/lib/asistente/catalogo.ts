@@ -228,7 +228,7 @@ export const NOMBRE_APOYO = Object.fromEntries(APOYOS) as Record<string, string>
 
 export const TIPOS_DOCUMENTO = [
   ["FOTOGRAFIA", "Fotografía"], ["FICHA_TECNICA", "Ficha técnica"], ["COTIZACION_REFERENCIA", "Cotización de referencia"],
-  ["TERMINOS_REFERENCIA", "Términos de referencia"], ["CONTRATO_ANTERIOR", "Contrato anterior"], ["RESPALDO_MONTO", "Respaldo del monto"], ["OTRO", "Otro documento"],
+  ["TERMINOS_REFERENCIA", "Términos de referencia"], ["CONTRATO_ANTERIOR", "Contrato anterior"], ["RESPALDO_MONTO", "Respaldo del monto"], ["APROBACION_GERENCIA", "Aprobación de la gerencia"], ["OTRO", "Otro documento"],
 ] as const;
 export const NOMBRE_TIPO_DOCUMENTO = Object.fromEntries(TIPOS_DOCUMENTO) as Record<string, string>;
 

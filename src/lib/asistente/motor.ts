@@ -254,17 +254,24 @@ export const bloqueosDeTexto = (e: EstadoAsistente) => textosBloqueantes(textosD
 export type Hallazgo = { tipo: "falta" | "contradiccion" | "sugerencia" | "adjunto"; texto: string; paso: number; /** Campo al que se lleva al solicitante. */ campo?: string };
 
 /** Lo que impide pasar de la etapa `paso` (o enviar, si es la última). */
-export const bloqueosDelPaso = (e: EstadoAsistente, hoy: string, paso: number, fechaMinima?: string, adjuntos?: number) =>
-  revisar(e, hoy, fechaMinima, adjuntos).filter((x) => x.tipo === "falta" && (paso >= 7 ? true : x.paso === paso));
+export const bloqueosDelPaso = (e: EstadoAsistente, hoy: string, paso: number, fechaMinima?: string, adjuntos?: number, tiposAdjuntos?: string[]) =>
+  revisar(e, hoy, fechaMinima, adjuntos, tiposAdjuntos).filter((x) => x.tipo === "falta" && (paso >= 7 ? true : x.paso === paso));
 
 /** Primera etapa, anterior a `hasta`, que tiene datos obligatorios incompletos o poco claros. */
-export function primeraEtapaIncompleta(e: EstadoAsistente, hoy: string, hasta: number, fechaMinima?: string, adjuntos?: number): number | null {
-  const faltas = revisar(e, hoy, fechaMinima, adjuntos).filter((x) => x.tipo === "falta" && x.paso < hasta);
+export function primeraEtapaIncompleta(e: EstadoAsistente, hoy: string, hasta: number, fechaMinima?: string, adjuntos?: number, tiposAdjuntos?: string[]): number | null {
+  const faltas = revisar(e, hoy, fechaMinima, adjuntos, tiposAdjuntos).filter((x) => x.tipo === "falta" && x.paso < hasta);
   return faltas.length ? Math.min(...faltas.map((x) => x.paso)) : null;
 }
 
 /** Revisión completa: qué falta, qué no cuadra y qué conviene agregar. */
-export function revisar(e: EstadoAsistente, hoy: string, fechaMinima?: string, adjuntos?: number): Hallazgo[] {
+/** La urgencia declara que ya tiene la aprobación de la Gerencia General o Financiera. */
+export const declaraAprobacion = (e: EstadoAsistente) => e.urgente && (e.r.urg_aprobacion === "GERENCIA_GENERAL" || e.r.urg_aprobacion === "GERENCIA_FINANCIERA");
+
+/**
+ * Revisión completa: qué falta, qué no cuadra y qué conviene agregar.
+ * `tiposAdjuntos`: tipos de documento de los adjuntos cargados (si se conocen).
+ */
+export function revisar(e: EstadoAsistente, hoy: string, fechaMinima?: string, adjuntos?: number, tiposAdjuntos?: string[]): Hallazgo[] {
   const h: Hallazgo[] = [];
   const p = e.necesidad_tipo;
   const falta = (cond: boolean, texto: string, paso: number, campo?: string) => cond && h.push({ tipo: "falta", texto, paso, campo });
@@ -315,6 +322,10 @@ export function revisar(e: EstadoAsistente, hoy: string, fechaMinima?: string, a
   falta(!e.centro_costo_id, "Elige el centro de costo o área responsable.", 4, "centro");
   falta(!e.parte_de_mayor, "Indica si es la necesidad completa o una parte de una necesidad mayor.", 4, "parte_de_mayor");
   falta(!e.apoyo_compras.length, "Indica qué esperas del área de Compras.", 5, "apoyo");
+  falta(e.urgente && (e.correos_informar ?? []).length === 0,
+    "Agrega al menos un correo de la Gerencia General o Financiera o de tu jefatura: en una compra urgente el resumen se envía obligatoriamente.", 3, "correos_informar");
+  falta(declaraAprobacion(e) && tiposAdjuntos !== undefined && !tiposAdjuntos.includes("APROBACION_GERENCIA"),
+    "Adjunta la aprobación de la gerencia (correo o documento firmado) y elige el tipo «Aprobación de la gerencia» en la lista.", 6, "adjuntos");
   falta(e.urgente && adjuntos !== undefined && adjuntos === 0, "Una compra urgente necesita al menos un documento de respaldo: informe, foto, notificación o la aprobación de la gerencia.", 6, "adjuntos");
 
   // Contradicciones
@@ -346,8 +357,7 @@ export function revisar(e: EstadoAsistente, hoy: string, fechaMinima?: string, a
   s(p === "PROYECTO", "Adjunta el perfil del proyecto o los términos de referencia si los tienes.", 6, "adjunto");
   s(e.conocimiento_valor === "REFERENCIAL" || e.conocimiento_valor === "CONOCIDO", "Si tienes una cotización o documento que respalde el monto, adjúntalo.", 6, "adjunto");
   if (e.urgente) s(true, "Una compra urgente necesita un documento de respaldo (foto, informe técnico, notificación).", 6, "adjunto");
-  if (e.urgente && (e.r.urg_aprobacion === "GERENCIA_GENERAL" || e.r.urg_aprobacion === "GERENCIA_FINANCIERA"))
-    s(true, "Adjunta el correo o documento con la aprobación de la gerencia.", 6, "adjunto");
+  if (declaraAprobacion(e)) s(true, "Adjunta el correo o documento con la aprobación de la gerencia y clasifícalo como «Aprobación de la gerencia».", 6, "adjunto");
   return h;
 }
 
