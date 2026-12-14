@@ -8,6 +8,7 @@
  */
 import { MULETILLAS, UNIDADES } from "./catalogo";
 import { temasDetectados, type EstadoAsistente } from "./motor";
+import { fichasDe } from "./conocimiento";
 
 /** Lo que el asistente sabe del solicitante además de sus respuestas actuales. */
 export type ContextoAutocompletar = {
@@ -101,7 +102,8 @@ export function sugerirUnidad(e: EstadoAsistente, descripcion = ""): string[] {
     /kit|botiquin/.test(x) ? "KIT" : "",
     /juego|set /.test(x) ? "JUEGO" : "",
   ];
-  return unicas([...propias, "UND", "CAJA", "PAQUETE", "JUEGO", ...UNIDADES], 6);
+  const deTema = fichasDe(temasDetectados(e)).flatMap((f) => f.unidades);
+  return unicas([...propias, ...deTema, "UND", "CAJA", "PAQUETE", "JUEGO", ...UNIDADES], 6);
 }
 
 /** Descripción de un producto de la lista: el título y la referencia que ya dio. */
@@ -167,7 +169,14 @@ export function sugerirPregunta(id: string, e: EstadoAsistente, ctx: ContextoAut
     : ["Mano de obra y materiales incluidos", "Frecuencia mensual", "Horario de lunes a viernes", "Informe al terminar cada visita", "Retiro de residuos al finalizar"];
   switch (id) {
     case "alcance":
-      return { modo: "agregar", opciones: unicas([e.titulo ? `${t(e.titulo)}${ubic ? ` en ${ubic}` : ""}` : "", e.r.objeto_mantenimiento ? `Equipos: ${t(e.r.objeto_mantenimiento)}` : "", e.r.horario ? `Horario: ${t(e.r.horario)}` : "", ...servicio], 8) };
+      return { modo: "agregar", opciones: unicas([e.titulo ? `${t(e.titulo)}${ubic ? ` en ${ubic}` : ""}` : "", e.r.objeto_mantenimiento ? `Equipos: ${t(e.r.objeto_mantenimiento)}` : "", e.r.horario ? `Horario: ${t(e.r.horario)}` : "",
+        ...fichasDe(temasDetectados(e)).flatMap((f) => f.alcance ?? []), ...servicio], 10) };
+    case "entregables_consultoria":
+      return { modo: "agregar", opciones: ["Diagnóstico de la situación actual", "Propuesta de mejoras", "Plan de implementación", "Informe final", "Presentación de resultados"] };
+    case "fecha_evento":
+      return { fechas: [["En 2 semanas", sumarDias(hoy, 14)], ["En 1 mes", sumarDias(hoy, 30)], ["Fin de este mes", finDeMes(hoy)]] };
+    case "asistentes_evento":
+      return { modo: "reemplazar", opciones: unicas([...numerosMencionados(e.usuarios, e.problema, e.titulo), "10", "20", "50", "100"], 6) };
     case "entregables":
       return { modo: "agregar", opciones: ["Informe técnico", "Informe mensual de actividades", "Certificado de mantenimiento", "Acta de entrega-recepción", "Registro fotográfico"] };
     case "proveedor_actual":

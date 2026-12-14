@@ -172,6 +172,31 @@ export const TEMAS: Tema[] = [
     ],
     categoria: ["vehic", "transporte", "flota"], adjuntos: "Adjunta la ficha técnica del vehículo de referencia si la tienes.",
   },
+  {
+    id: "utiles", nombre: "Útiles y suministros de oficina",
+    patron: /(papel|resmas?\b|esferos?\b|bol[ií]grafos?|l[aá]pi(z|ces)|carpetas?\b|grapadora|[uú]tiles de oficina|suministros de oficina|cuadernos?\b)/i, recurrente: true,
+    preguntas: [
+      { id: "lista_productos", texto: "¿Tienes la lista de productos con sus cantidades?", tipo: "opciones", opciones: ["Sí, la adjunto en la etapa 6", "Son pocos: los detallo en la cantidad"] },
+    ],
+    categoria: ["suministro", "oficina"], adjuntos: "Adjunta la lista de productos y cantidades.",
+  },
+  {
+    id: "eventos", nombre: "Eventos y alimentación",
+    patron: /(eventos?\b|catering|coffee break|refrigerios?|banquete|almuerzo de trabajo|sal[oó]n de (eventos|reuniones)|convenci[oó]n|aniversario)/i,
+    preguntas: [
+      { id: "fecha_evento", texto: "¿Cuándo es el evento?", tipo: "fecha" },
+      { id: "asistentes_evento", texto: "¿Cuántos asistentes esperas?", tipo: "numero" },
+    ],
+    categoria: ["servicios generales", "servicio"], adjuntos: "Adjunta la agenda del evento y la lista de asistentes.",
+  },
+  {
+    id: "consultoria", nombre: "Consultoría y estudios",
+    patron: /(consultor[ií]a|consultor\b|asesor[ií]a\b|auditor[ií]a externa|estudio t[eé]cnico|diagn[oó]stico organizacional|levantamiento de procesos)/i,
+    preguntas: [
+      { id: "entregables_consultoria", texto: "¿Qué entregables esperas de la consultoría?", tipo: "texto", ejemplo: "Ej.: diagnóstico, plan de mejora e informe final" },
+    ],
+    categoria: ["consult", "estudio"], adjuntos: "Adjunta los términos de referencia si los tienes.",
+  },
 ];
 
 /** Ejemplos de buenas descripciones (se muestran como ayuda). */
@@ -233,7 +258,7 @@ export const CRITERIOS_RAPIDOS: Record<NecesidadTipo, string[]> = {
 };
 
 /** Unidades de medida sugeridas para los ítems. */
-export const UNIDADES = ["UND", "CAJA", "PAQUETE", "RESMA", "JUEGO", "KIT", "GALÓN", "LITRO", "KG", "METRO", "M2", "SERV", "MES"];
+export const UNIDADES = ["UND", "CAJA", "PAQUETE", "RESMA", "JUEGO", "PAR", "KIT", "GALÓN", "LITRO", "KG", "METRO", "M2", "SERV", "MES"];
 
 /** Urgencia: qué ocurrió (etiqueta, frase con la que se arma la justificación). */
 export const HECHOS_URGENCIA = [
