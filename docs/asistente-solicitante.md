@@ -147,11 +147,23 @@ Variables (solo servidor, sin valores reales en el código): `SMTP_HOST`, `SMTP_
 
 Migración `20261213000012_informar_por_correo.sql` (ejecutar después de la 11): columna `solicitudes.correos_informar` (lista con formato validado, por defecto vacía) y tabla `correos_resumen` con RLS (lectura según la solicitud, inserción solo del solicitante después de enviar, sin edición ni borrado) y auditoría. Compatible con los datos existentes.
 
+### Autocompletado siempre disponible (13/12/2026, sin IA)
+
+Por decisión del usuario, por ahora no se incorpora IA: el ayudante de compras completa con sugerencias determinísticas (`src/lib/asistente/autocompletar.ts`).
+
+- **Siempre visibles:** las sugerencias ya no se ocultan cuando el campo tiene respuesta; si ya se usaron todas, se indica «✓ Ya usaste todas las sugerencias de este campo».
+- **Armadas con lo respondido:** el título propone el tema detectado en el problema; «para qué» se deduce del problema; «quién» usa el área del solicitante y la cantidad; la **cantidad** propone primero los números que ya mencionó (ej.: «12 asesores» → 12, licencias, participantes) y luego valores frecuentes, siempre para el primer ítem sin cantidad; la **unidad** se adapta a lo que compra (papel → RESMA, tóner → CAJA); el nombre del producto toma el título.
+- **Historial del solicitante:** ubicaciones, usos, usuarios y proveedores que usó en solicitudes anteriores.
+- **Preguntas condicionales y de temas:** todas las de texto, número o fecha tienen sugerencias (alcance armado con título y ubicación, entregables, horario, superficie, norma, responsable con su nombre y área, fechas de vencimiento, número de licencias o participantes, etc.).
+- **Urgencia:** fecha del hecho (hoy, ayer), detalle, quién lo reportó, fecha límite y a quién afecta.
+- **Presupuesto y fechas:** fechas rápidas desde la fecha mínima, meses frecuentes, respaldo del monto y partida.
+- **Límites:** no se sugieren precios ni montos, ni proveedores que el solicitante no haya mencionado o usado, ni especificaciones técnicas ni aprobaciones.
+
 ## 7. Pruebas
 
 - Base de datos (pgTAP): 314 de 314 (11 nuevas de correos).
-- Motor, calidad de textos, bloqueo por etapa y correo (Vitest): 86 de 86 (`npm test`).
-- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 5 de 5 de frases rápidas y cantidad.
+- Motor, calidad de textos, bloqueo por etapa y correo (Vitest): 97 de 97 (`npm test`).
+- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 14 de 14 de frases rápidas, cantidad y autocompletado.
 - `npm run lint` y `npm run build` sin errores.
 
 ## 8. Pendientes

@@ -15,6 +15,7 @@ import { TEMAS } from "@/lib/asistente/catalogo";
 import { enviarAsistente, guardarAsistente } from "./acciones";
 import { AdjuntosAsistente } from "./AdjuntosAsistente";
 import { GuiaTexto } from "./GuiaTexto";
+import { fechasRapidas, MESES_FRECUENTES, PARTIDAS, REFERENCIAS_MONTO, sugerirAfectados, sugerirCantidad, sugerirDescripcionItem, sugerirDetalleUrgencia, sugerirPregunta, sugerirProveedor, sugerirReporto, sugerirTitulo, sugerirUbicacion, sugerirUnidad, sugerirUso, sugerirUsuarios, sumarDias, type ContextoAutocompletar } from "@/lib/asistente/autocompletar";
 import { CorreosInformar } from "./CorreosInformar";
 import { informeSolicitud } from "@/lib/asistente/correo";
 
@@ -53,12 +54,27 @@ function agregarOracion(texto: string, frase: string) {
 function Rapidas({ opciones, elegir, ocultar = "", etiqueta = "Rápido:" }: { opciones: readonly string[]; elegir: (v: string) => void; ocultar?: string; etiqueta?: string }) {
   const ya = normalizar(ocultar);
   const visibles = opciones.filter((o) => !ya.includes(normalizar(o)));
-  if (!visibles.length) return null;
+  if (!opciones.length) return null;
+  if (!visibles.length) return <p className="text-xs text-emerald-700" data-rapidas>✓ Ya usaste todas las sugerencias de este campo.</p>;
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs" data-rapidas>
       <span className="text-slate-500">{etiqueta}</span>
       {visibles.map((o) => (
         <button key={o} type="button" onClick={() => elegir(o)} className="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-slate-700 hover:border-blue-400 hover:text-blue-800">+ {o}</button>
+      ))}
+    </div>
+  );
+}
+
+function FechasRapidas({ opciones, elegir, valor = "" }: { opciones: [string, string][]; elegir: (v: string) => void; valor?: string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-xs" data-rapidas>
+      <span className="text-slate-500">Rápido:</span>
+      {opciones.map(([etiqueta, fecha]) => (
+        <button key={etiqueta} type="button" aria-pressed={valor === fecha} onClick={() => elegir(fecha)}
+          className={`rounded-full border px-2 py-0.5 ${valor === fecha ? "border-blue-500 bg-blue-50 text-blue-800" : "border-slate-300 bg-white text-slate-700 hover:border-blue-400"}`}>
+          + {etiqueta} ({fecha.split("-").reverse().join("/")})
+        </button>
       ))}
     </div>
   );
@@ -139,7 +155,7 @@ function Bloque({ titulo, children, descripcion, campos }: { titulo: string; des
 
 export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy, usuario, adjuntosIniciales }: {
   inicial?: EstadoAsistente; centros: Centro[]; categorias: CategoriaFicha[]; plazos: Plazo[]; criterios: CriterioPrioridad[]; hoy: string;
-  usuario: { id: string; nombre: string; areaId: string | null; areaNombre: string | null; ubicaciones: string[] }; adjuntosIniciales: number;
+  usuario: { id: string; nombre: string; areaId: string | null; areaNombre: string | null; ubicaciones: string[]; historial?: ContextoAutocompletar["historial"] }; adjuntosIniciales: number;
 }) {
   const router = useRouter();
   // Tipo de compra automático: mientras el solicitante no lo cambie, sigue a sus respuestas
@@ -202,6 +218,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
 
   const categoria = categorias.find((c) => c.id === e.categoria_id) ?? null;
   const temas = useMemo(() => temasDetectados(e), [e]);
+  const ctx: ContextoAutocompletar = { nombre: usuario.nombre, areaNombre: usuario.areaNombre, historial: usuario.historial ?? { ubicaciones: usuario.ubicaciones } };
   const grupos = useMemo(() => preguntasCondicionales(e), [e]);
   const recomendado = tipoRecomendado(e, categoria?.tipo_compra_defecto);
   const licitacion = evaluarLicitacion(e);
@@ -384,7 +401,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                 <p className="text-xs text-slate-500"><Marca /> necesario para enviar (o márcalo como &quot;No lo sé&quot;) · <Marca recomendado /> ayuda a cotizar mejor · <Marca opcional /> si lo tienes</p>
                 <Campo campo="titulo" etiqueta={TITULO_POR_NECESIDAD[e.necesidad_tipo][0]} porque="Es el nombre corto con el que Compras y los aprobadores identificarán tu solicitud.">
                   <input aria-label="Qué necesitas" className={clase} maxLength={150} value={e.titulo} placeholder={TITULO_POR_NECESIDAD[e.necesidad_tipo][1]} onChange={(x) => cambiar({ titulo: x.target.value })} />
-                  {e.titulo.trim().length < 3 && <Rapidas etiqueta="Ejemplos frecuentes:" opciones={MULETILLAS.titulo[e.necesidad_tipo]} elegir={(v) => cambiar({ titulo: v })} />}
+                  <Rapidas etiqueta={e.titulo.trim().length < 3 ? "Ejemplos frecuentes:" : "O usa:"} opciones={sugerirTitulo(e)} ocultar={e.titulo} elegir={(v) => cambiar({ titulo: v })} />
                   <GuiaTexto valor={e.titulo} campo="titulo" necesidad={e.necesidad_tipo} aplicar={(v) => cambiar({ titulo: v })} />
                 </Campo>
                 <Campo campo="problema" etiqueta="¿Qué problema o necesidad buscas resolver?" porque="Ayuda a Compras a proponer alternativas, incluso mejores que la que imaginas.">
@@ -401,13 +418,13 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Campo etiqueta="¿Para qué se utilizará?" opcional>
                     <input aria-label="Para qué se utilizará" className={clase} maxLength={500} value={e.uso} onChange={(x) => cambiar({ uso: x.target.value })} placeholder="Ej.: trabajo diario en campo" />
-                    {!e.uso && <Rapidas opciones={MULETILLAS.uso} elegir={(v) => cambiar({ uso: v })} />}
+                    <Rapidas opciones={sugerirUso(e, ctx)} ocultar={e.uso} elegir={(v) => cambiar({ uso: v })} />
                     <GuiaTexto compacto valor={e.uso} campo="uso" obligatorio={false} aplicar={(v) => cambiar({ uso: v })} />
                   </Campo>
                   {!["ESTUDIO_MERCADO", "COMPARAR_OFERTAS"].includes(e.necesidad_tipo) && (
                     <Campo etiqueta="¿Quién lo utilizará?" opcional>
                       <input aria-label="Quién lo utilizará" className={clase} maxLength={300} value={e.usuarios} onChange={(x) => cambiar({ usuarios: x.target.value })} placeholder="Ej.: 10 asesores comerciales" />
-                      {!e.usuarios && <Rapidas opciones={MULETILLAS.usuarios} elegir={(v) => cambiar({ usuarios: v })} />}
+                      <Rapidas opciones={sugerirUsuarios(e, ctx)} ocultar={e.usuarios} elegir={(v) => cambiar({ usuarios: v })} />
                       <GuiaTexto compacto valor={e.usuarios} campo="usuarios" obligatorio={false} aplicar={(v) => cambiar({ usuarios: v })} />
                     </Campo>
                   )}
@@ -427,7 +444,22 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                         </div>
                       ))}
                       <button type="button" className="text-sm text-blue-700 hover:underline" onClick={() => cambiar({ items: [...e.items, { descripcion: "", cantidad: "", unidad: "UND", precio: "" }] })}>+ Agregar otro producto</button>
-                      <Rapidas etiqueta="Cantidad rápida:" opciones={MULETILLAS.cantidades} elegir={(v) => cambiar({ items: e.items.map((y, j) => (j === 0 ? { ...y, cantidad: v } : y)) })} />
+                      {(() => {
+                        const destino = Math.max(0, e.items.findIndex((y) => !(Number(y.cantidad) > 0)));
+                        const it = e.items[destino];
+                        return (
+                          <div className="space-y-1">
+                            <Rapidas etiqueta={e.items.length > 1 ? `Cantidad rápida (ítem ${destino + 1}):` : "Cantidad rápida:"} opciones={sugerirCantidad(e)}
+                              elegir={(v) => cambiar({ items: e.items.map((y, j) => (j === destino ? { ...y, cantidad: v } : y)) })} />
+                            <Rapidas etiqueta={e.items.length > 1 ? `Unidad (ítem ${destino + 1}):` : "Unidad:"} opciones={sugerirUnidad(e, it?.descripcion)}
+                              elegir={(v) => cambiar({ items: e.items.map((y, j) => (j === destino ? { ...y, unidad: v } : y)) })} />
+                            {e.items.some((y) => !y.descripcion.trim()) && (
+                              <Rapidas etiqueta="Nombre del producto:" opciones={sugerirDescripcionItem(e)}
+                                elegir={(v) => { const k = e.items.findIndex((y) => !y.descripcion.trim()); cambiar({ items: e.items.map((y, j) => (j === k ? { ...y, descripcion: v } : y)) }); }} />
+                            )}
+                          </div>
+                        );
+                      })()}
                       <datalist id="unidades-asistente">{UNIDADES.map((u) => <option key={u} value={u} />)}</datalist>
                       <p className="text-xs text-slate-500">Unidad: elige de la lista (UND, CAJA, RESMA, LITRO…) o escribe otra.</p>
                     </div>
@@ -440,7 +472,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                   {grupos.map((g) => (
                     <div key={g.grupo} className="space-y-4">
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{g.grupo}</p>
-                      {g.preguntas.map((q) => <PreguntaDinamica key={q.id} q={q} necesidad={e.necesidad_tipo} valor={e.r[q.id] ?? ""} cambiar={(v) => resp(q.id, v)}
+                      {g.preguntas.map((q) => <PreguntaDinamica key={q.id} q={q} necesidad={e.necesidad_tipo} sugerencias={sugerirPregunta(q.id, e, ctx, hoy)} valor={e.r[q.id] ?? ""} cambiar={(v) => resp(q.id, v)}
                         noSe={q.id === "fecha_vencimiento" ? { activo: e.pendientes.includes("FECHA_VENCIMIENTO"), cambiar: (v) => pend("FECHA_VENCIMIENTO", v) } : undefined} />)}
                     </div>
                   ))}
@@ -460,13 +492,12 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                   <Campo campo="ubicacion" etiqueta="¿En qué ubicación se requiere?" opcional={e.necesidad_tipo === "ESTUDIO_MERCADO"} noSe={{ activo: e.pendientes.includes("LUGAR_ENTREGA"), cambiar: (v) => pend("LUGAR_ENTREGA", v) }}>
                     <input aria-label="Ubicación" className={clase} maxLength={300} value={e.ubicacion} onChange={(x) => cambiar({ ubicacion: x.target.value })} placeholder="Ej.: Oficina matriz, Guayaquil" />
                     <GuiaTexto compacto valor={e.ubicacion} campo="ubicacion" aplicar={(v) => cambiar({ ubicacion: v })} />
-                    {!e.ubicacion && (
-                      <Rapidas etiqueta={usuario.ubicaciones.length ? "Usadas antes y frecuentes:" : "Frecuentes:"}
-                        opciones={[...new Set([...usuario.ubicaciones, ...MULETILLAS.ubicacion])]} elegir={(v) => cambiar({ ubicacion: v })} />
-                    )}
+                    <Rapidas etiqueta={usuario.ubicaciones.length ? "Usadas antes y frecuentes:" : "Frecuentes:"}
+                      opciones={sugerirUbicacion(ctx)} ocultar={e.ubicacion} elegir={(v) => cambiar({ ubicacion: v })} />
                   </Campo>
                   <Campo etiqueta="¿Conoces algún proveedor o lo has usado antes?" opcional porque="Solo como referencia: Compras podrá invitar a otros proveedores.">
                     <input aria-label="Proveedor conocido" className={clase} maxLength={300} value={e.proveedor_conocido} onChange={(x) => cambiar({ proveedor_conocido: x.target.value })} />
+                    <Rapidas opciones={sugerirProveedor(e, ctx)} ocultar={e.proveedor_conocido} elegir={(v) => cambiar({ proveedor_conocido: v })} />
                   </Campo>
                 </div>
                 <Campo campo="criterios_aceptacion" etiqueta="¿Cómo sabrás que lo recibido es correcto?" porque="Son los criterios de aceptación: lo que se revisará al recibir." ejemplo="Ej.: equipos nuevos, en caja sellada, con la configuración solicitada y factura."
@@ -550,12 +581,15 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                       <div className="grid gap-3 sm:grid-cols-3">
                         <label className="text-xs text-slate-700">¿Cuándo ocurrió?
                           <input aria-label="Fecha del hecho" type="date" max={hoy} className={`${clase} mt-1`} value={e.r.urg_fecha ?? ""} onChange={(x) => urg("urg_fecha", x.target.value)} />
+                          <Rapidas etiqueta="" opciones={["Hoy", "Ayer"]} elegir={(v) => urg("urg_fecha", v === "Hoy" ? hoy : sumarDias(hoy, -1))} />
                         </label>
                         <label className="text-xs text-slate-700">¿Qué equipo, lugar o insumo?
                           <input aria-label="Detalle del hecho" maxLength={200} className={`${clase} mt-1`} placeholder="Ej.: bomba de agua principal" value={e.r.urg_detalle ?? ""} onChange={(x) => urg("urg_detalle", x.target.value)} />
+                          <Rapidas etiqueta="" opciones={sugerirDetalleUrgencia(e)} ocultar={e.r.urg_detalle} elegir={(v) => urg("urg_detalle", v)} />
                         </label>
                         <label className="text-xs text-slate-700">¿Quién lo reportó?
                           <input aria-label="Quién lo reportó" maxLength={150} className={`${clase} mt-1`} placeholder="Ej.: jefe de mantenimiento" value={e.r.urg_detecto ?? ""} onChange={(x) => urg("urg_detecto", x.target.value)} />
+                          <Rapidas etiqueta="" opciones={sugerirReporto(ctx)} ocultar={e.r.urg_detecto} elegir={(v) => urg("urg_detecto", v)} />
                         </label>
                       </div>
                       <p className="text-xs text-slate-700">¿Qué lo respalda?</p>
@@ -570,9 +604,12 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                       <div className="grid gap-3 sm:grid-cols-2">
                         <label className="text-xs text-slate-700">¿Hasta cuándo puede esperar?
                           <input aria-label="Fecha límite" type="date" min={hoy} className={`${clase} mt-1`} value={e.r.urg_limite ?? ""} onChange={(x) => urg("urg_limite", x.target.value)} />
+                          <Rapidas etiqueta="" opciones={["En 3 días", "En 1 semana", ...(e.fecha_requerida ? ["La fecha requerida"] : [])]}
+                            elegir={(v) => urg("urg_limite", v === "En 3 días" ? sumarDias(hoy, 3) : v === "En 1 semana" ? sumarDias(hoy, 7) : e.fecha_requerida)} />
                         </label>
                         <label className="text-xs text-slate-700">¿A quién o cuánto afecta?
                           <input aria-label="A quién afecta" maxLength={200} className={`${clase} mt-1`} placeholder="Ej.: 40 operarios de la línea 2" value={e.r.urg_afecta ?? ""} onChange={(x) => urg("urg_afecta", x.target.value)} />
+                          <Rapidas etiqueta="" opciones={sugerirAfectados(e, ctx)} ocultar={e.r.urg_afecta} elegir={(v) => urg("urg_afecta", v)} />
                         </label>
                       </div>
                       <label className="block text-xs text-slate-700">Texto que verá Compras (puedes ajustarlo)
@@ -591,6 +628,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                 <Campo campo="fecha" etiqueta="Fecha requerida" porque={`Compras necesita al menos ${dias} días hábiles para cotizar, aprobar y emitir la orden${e.urgente ? " (urgente)" : ""}. El plazo de entrega del proveedor se suma después.`}>
                   <input aria-label="Fecha requerida" type="date" min={minima} className={`${clase} max-w-xs`} value={e.fecha_requerida} onChange={(x) => cambiar({ fecha_requerida: x.target.value })} />
                   <p className="text-xs text-slate-600">Fecha más temprana posible: <strong>{fechaLegible(minima)}</strong> <button type="button" className="ml-2 text-blue-700 underline" onClick={() => cambiar({ fecha_requerida: minima })}>Usar esta fecha</button></p>
+                  <FechasRapidas opciones={fechasRapidas(minima).slice(1)} valor={e.fecha_requerida} elegir={(v) => cambiar({ fecha_requerida: v })} />
                 </Campo>
                 {e.fecha_requerida && e.fecha_requerida < minima && <Aviso tono="error">La fecha {fechaLegible(e.fecha_requerida)} no es alcanzable. Elige desde el {fechaLegible(minima)}.</Aviso>}
               </Bloque>
@@ -631,6 +669,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                         {e.modalidad_valor === "MENSUAL" && (
                           <Campo etiqueta="¿Cuántos meses?">
                             <input aria-label="Meses" type="number" min="1" max="120" className={clase} value={e.meses} onChange={(x) => cambiar({ meses: x.target.value })} />
+                            <Rapidas opciones={MESES_FRECUENTES} elegir={(v) => cambiar({ meses: v })} />
                           </Campo>
                         )}
                       </div>
@@ -638,6 +677,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                     <p className="text-sm">Valor total estimado: <strong>{dinero(total)}</strong></p>
                     <Campo etiqueta="Referencia o documento que respalda el monto" opcional ejemplo="Ej.: cotización de Proveedor X del 10/12 (puedes adjuntarla en la etapa 6)">
                       <input aria-label="Referencia del monto" className={clase} maxLength={500} value={e.referencia_monto} onChange={(x) => cambiar({ referencia_monto: x.target.value })} />
+                      <Rapidas opciones={REFERENCIAS_MONTO} ocultar={e.referencia_monto} elegir={(v) => cambiar({ referencia_monto: v })} />
                     <GuiaTexto compacto valor={e.referencia_monto} campo="referencia_monto" obligatorio={false} aplicar={(v) => cambiar({ referencia_monto: v })} />
                     </Campo>
                   </div>
@@ -656,6 +696,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                   </Campo>
                   <Campo etiqueta="Partida presupuestaria" opcional porque="Si tu área la conoce.">
                     <input aria-label="Partida presupuestaria" className={clase} maxLength={120} value={e.partida_presupuestaria} onChange={(x) => cambiar({ partida_presupuestaria: x.target.value })} />
+                    <Rapidas opciones={PARTIDAS} ocultar={e.partida_presupuestaria} elegir={(v) => cambiar({ partida_presupuestaria: v })} />
                   </Campo>
                 </div>
                 <Campo campo="parte_de_mayor" etiqueta="¿Esta solicitud es parte de una necesidad mayor que se pedirá por partes?" porque="El umbral de licitación se evalúa sobre el valor total de la contratación. No se permite fraccionar una necesidad.">
@@ -777,13 +818,18 @@ function ItemHallazgo({ h }: { h: Hallazgo }) {
 }
 
 
-function PreguntaDinamica({ q, valor, cambiar, noSe, necesidad }: { q: Pregunta; valor: string; cambiar: (v: string) => void; noSe?: { activo: boolean; cambiar: (v: boolean) => void }; necesidad: NecesidadTipo | "" }) {
+function PreguntaDinamica({ q, valor, cambiar, noSe, necesidad, sugerencias }: { q: Pregunta; valor: string; cambiar: (v: string) => void; noSe?: { activo: boolean; cambiar: (v: boolean) => void }; necesidad: NecesidadTipo | ""; sugerencias: ReturnType<typeof sugerirPregunta> }) {
   return (
     <Campo campo={`r.${q.id}`} etiqueta={q.texto} opcional={q.opcional} recomendado={!q.opcional && !OBLIGATORIAS.has(q.id)} porque={q.ayuda} ejemplo={q.tipo !== "opciones" ? q.ejemplo : undefined} noSe={noSe}>
       {q.tipo === "opciones" ? <Chips nombre={q.texto} opciones={q.opciones!.map((o) => [o, o] as const)} valor={valor} cambiar={cambiar} />
         : q.tipo === "parrafo" ? <textarea aria-label={q.texto} rows={3} maxLength={3000} className={clase} value={valor} onChange={(x) => cambiar(x.target.value)} />
         : <input aria-label={q.texto} type={q.tipo === "fecha" ? "date" : q.tipo === "numero" ? "number" : "text"} min={q.tipo === "numero" ? 0 : undefined} maxLength={300}
             className={`${clase} ${q.tipo !== "texto" ? "max-w-xs" : ""}`} value={valor} onChange={(x) => cambiar(x.target.value)} />}
+      {sugerencias && "fechas" in sugerencias && <FechasRapidas opciones={sugerencias.fechas} valor={valor} elegir={cambiar} />}
+      {sugerencias && "opciones" in sugerencias && (
+        <Rapidas etiqueta={sugerencias.modo === "agregar" ? "Agrega con un clic:" : "Rápido:"} opciones={sugerencias.opciones} ocultar={valor}
+          elegir={(v) => cambiar(sugerencias.modo === "agregar" ? agregarFrase(valor, v) : v)} />
+      )}
       {(q.tipo === "texto" || q.tipo === "parrafo") && (
         <GuiaTexto valor={valor} campo={q.id === "alcance" ? "alcance" : q.tipo} necesidad={necesidad} obligatorio={!q.opcional} compacto={q.tipo === "texto"} aplicar={cambiar} />
       )}
