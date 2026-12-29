@@ -23,13 +23,13 @@ export type Producto = {
 export const PRODUCTOS: Producto[] = [
   // Mobiliario
   { claves: ["mesa"], nombre: "Mesas", tema: "mobiliario",
-    variantes: ["Mesas de reunión", "Mesas de trabajo", "Mesas plegables", "Mesas de comedor para el personal", "Mesas auxiliares", "Mesas para aula"] },
+    variantes: ["Mesas de reunión", "Mesas de trabajo", "Mesas plegables", "Mesas de comedor", "Mesas auxiliares", "Mesas para aula"] },
   { claves: ["silla", "asiento"], nombre: "Sillas", tema: "mobiliario",
     variantes: ["Sillas de oficina operativas", "Sillas ejecutivas", "Sillas de espera", "Sillas para sala de reuniones", "Sillas apilables", "Sillas ergonómicas"] },
   { claves: ["escritorio"], nombre: "Escritorios", tema: "mobiliario",
     variantes: ["Escritorios operativos", "Escritorios ejecutivos", "Escritorios en L", "Escritorios con altura regulable", "Escritorios modulares"] },
   { claves: ["archivador"], nombre: "Archivadores", tema: "mobiliario",
-    variantes: ["Archivadores metálicos de 4 gavetas", "Archivadores aéreos (muebles)", "Archivadores móviles con cerradura"] },
+    variantes: ["Archivadores metálicos de 4 gavetas", "Archivadores aéreos (muebles)", "Archivadores móviles con llave"] },
   { claves: ["estanteria", "estante", "repisa", "percha"], nombre: "Estanterías", tema: "mobiliario",
     variantes: ["Estanterías metálicas para bodega", "Estanterías para oficina (mueble)", "Estanterías para archivo"] },
   { claves: ["mueble", "mobiliario", "sofa", "locker", "casillero", "pizarra", "pizarron"], nombre: "Mobiliario de oficina", tema: "mobiliario",
@@ -105,6 +105,83 @@ export const PRODUCTOS: Producto[] = [
     variantes: ["Uniformes para el personal", "Ropa de trabajo (dotación)", "Botas de trabajo con punta de acero", "Chalecos reflectivos"] },
   { claves: ["publicidad", "imprenta", "volante", "banner", "rollup", "tarjeta", "letrero", "senaletica", "promocional"], nombre: "Publicidad e imprenta", tema: "publicidad",
     variantes: ["Material promocional (merchandising)", "Banners y rollups", "Tarjetas de presentación", "Señalética para oficinas"] },
+  // ——— Ampliación: familias de bienes y servicios indirectos (referencia: segmentos UNSPSC) ———
+  // Cómputo y tecnología (UNSPSC 43)
+  { claves: ["servidor"], nombre: "Servidores", tema: "computadoras", variantes: ["Servidores para el centro de datos", "Servidor de archivos para la oficina"] },
+  { claves: ["tablet"], nombre: "Tablets", tema: "computadoras", variantes: ["Tablets para personal en campo", "Tablets para toma de pedidos"] },
+  { claves: ["teclado", "mouse", "periferico", "audifono", "diadema", "webcam"], nombre: "Periféricos", tema: "computadoras", variantes: ["Teclados y mouse para equipos de cómputo", "Periféricos para equipos de cómputo", "Diademas con micrófono para equipos de cómputo"] },
+  { claves: ["disco"], nombre: "Discos duros y sólidos", tema: "computadoras", variantes: ["Discos duros externos", "Discos sólidos para equipos de cómputo"] },
+  { claves: ["antivirus", "hosting", "nube", "correo"], nombre: "Servicios en la nube", tema: "software", variantes: ["Licencias de antivirus", "Servicio de hosting", "Almacenamiento en la nube", "Correo corporativo"] },
+  { claves: ["erp", "crm", "aplicacion", "app"], nombre: "Sistemas y aplicaciones", tema: "software", variantes: ["Licencias de software de gestión (ERP)", "Suscripción de software de ventas (CRM)", "Desarrollo de una aplicación (software a medida)"] },
+  { claves: ["central", "telefonica", "pbx"], nombre: "Telefonía fija", tema: "telefonia", variantes: ["Centrales telefónicas para la oficina", "Telefonía IP para la oficina"] },
+  // Material de oficina (UNSPSC 44)
+  { claves: ["sobre", "sello", "calculadora", "marcador", "resaltador", "post", "clip", "grapa", "folder", "archivo"], nombre: "Suministros de oficina", tema: "utiles",
+    variantes: ["Suministros de oficina para el área", "Marcadores y resaltadores (útiles de oficina)", "Calculadoras (útiles de oficina)", "Sobres y sellos (suministros de oficina)"] },
+  // Limpieza (UNSPSC 47)
+  { claves: ["higienico", "toalla", "cloro", "desinfectante", "trapeador", "escoba", "funda"], nombre: "Insumos de limpieza", tema: "limpieza",
+    variantes: ["Papel higiénico y toallas de papel", "Jabón y desinfectante para manos", "Cloro y detergente", "Escobas y trapeadores", "Fundas de basura para limpieza"] },
+  // Embalaje y bodega (UNSPSC 24)
+  { claves: ["caja", "carton", "pallet", "palet", "stretch", "film", "zuncho", "etiqueta", "embalaje", "burbuja"], nombre: "Material de embalaje", tema: "embalaje",
+    variantes: ["Cajas de cartón corrugado", "Stretch film para pallets", "Pallets de madera", "Cinta de embalaje", "Etiquetas adhesivas para despacho", "Plástico de burbujas"] },
+  // Insumos industriales y químicos (UNSPSC 12, 15)
+  { claves: ["lubricante", "aceite", "grasa", "solvente", "quimico", "gas", "oxigeno", "nitrogeno", "cilindro"], nombre: "Productos químicos e insumos industriales", tema: "quimicos",
+    variantes: ["Aceites industriales y lubricantes", "Grasas industriales", "Solventes industriales", "Gases industriales en cilindros", "Productos químicos para tratamiento de agua"] },
+  // Maquinaria y equipos industriales (UNSPSC 20–24, 27)
+  { claves: ["montacarga", "apilador", "transpaleta", "compresor", "maquinaria", "maquina", "soldadora", "caldero", "caldera", "grua"], nombre: "Maquinaria", tema: "maquinaria",
+    variantes: ["Montacargas para bodega (maquinaria)", "Alquiler de montacargas", "Transpaletas manuales", "Compresor de aire industrial", "Soldadora industrial", "Maquinaria para la línea de producción"] },
+  // Herramientas y ferretería (UNSPSC 27, 31)
+  { claves: ["ferreteria", "taladro", "amoladora", "destornillador", "alicate", "martillo", "tornillo", "pernos", "candado"], nombre: "Herramientas manuales y ferretería", tema: "herramientas",
+    variantes: ["Juego de herramientas manuales", "Taladros y amoladoras (herramientas eléctricas)", "Herramientas de trabajo para bodega"] },
+  // Electrodomésticos (UNSPSC 52)
+  { claves: ["refrigeradora", "refrigerador", "nevera", "microonda", "cafetera", "dispensador", "horno", "licuadora", "congelador", "electrodomestico", "cocina"], nombre: "Electrodomésticos", tema: "electrodomesticos",
+    variantes: ["Refrigeradora para el comedor", "Microondas para el comedor", "Cafetera para la oficina", "Dispensador de agua", "Cocina de inducción", "Congelador"] },
+  // Alimentación (UNSPSC 50, 90)
+  { claves: ["almuerzo", "comedor", "alimentacion", "vivere", "canasta", "alimento", "menu"], nombre: "Servicio de alimentación", tema: "alimentacion",
+    variantes: ["Servicio de alimentación para el personal", "Servicio de comedor para el personal", "Almuerzos para el personal", "Canastas navideñas para el personal", "Víveres para el comedor del personal"] },
+  // Seguridad física (UNSPSC 46)
+  { claves: ["alarma", "acceso", "cerradura", "caja fuerte", "biometrico"], nombre: "Seguridad electrónica", tema: "seguridad",
+    variantes: ["Sistema de alarmas", "Control de acceso", "Cerraduras de seguridad", "Cajas fuertes"] },
+  // Salud (UNSPSC 42, 85)
+  { claves: ["vacuna", "vacunacion", "dispensario", "medico"], nombre: "Exámenes médicos y vacunación", tema: "salud",
+    variantes: ["Vacunación del personal", "Dispensario médico", "Exámenes médicos ocupacionales anuales"] },
+  // Vehículos (UNSPSC 25, 15)
+  { claves: ["llanta", "neumatico", "combustible", "gasolina", "peaje", "moto", "motocicleta"], nombre: "Insumos para vehículos", tema: "vehiculos",
+    variantes: ["Llantas para vehículos", "Combustible para la flota", "Peajes de la flota", "Motocicletas para la flota"] },
+  // Inmuebles (UNSPSC 80, 95)
+  { claves: ["arriendo", "alquiler", "arrendamiento", "bodega", "oficina", "local", "parqueadero", "coworking", "alicuota", "galpon"], nombre: "Arriendo de inmuebles", tema: "inmuebles",
+    variantes: ["Arriendo de oficinas", "Arriendo de bodegas", "Arriendo de locales comerciales", "Parqueaderos para el personal", "Espacio de coworking"] },
+  // Obra y adecuaciones (UNSPSC 72)
+  { claves: ["pintura", "impermeabilizacion", "division", "cielo", "gypsum", "cerramiento", "plomeria", "gasfiteria"], nombre: "Adecuaciones", tema: "obra",
+    variantes: ["Pintura de oficinas", "Impermeabilización de cubierta", "Divisiones de oficina", "Cielo raso de gypsum (adecuación)", "Cerramiento del terreno"] },
+  // Jardinería (UNSPSC 70)
+  { claves: ["jardineria", "jardin", "cesped", "poda", "paisajismo", "planta"], nombre: "Jardinería", tema: "jardineria",
+    variantes: ["Cuidado de áreas verdes (jardinería)", "Jardinería y corte de césped", "Plantas ornamentales para la oficina", "Paisajismo de la entrada"] },
+  // Residuos (UNSPSC 76)
+  { claves: ["residuo", "desecho", "reciclaje", "chatarra", "basura"], nombre: "Gestión de residuos", tema: "residuos",
+    variantes: ["Gestión de residuos peligrosos", "Reciclaje de papel, cartón y plástico", "Retiro de chatarra", "Gestión de residuos electrónicos"] },
+  // Servicios profesionales (UNSPSC 80, 84)
+  { claves: ["abogado", "legal", "notaria", "notarial", "juicio", "marca", "peritaje", "avaluo", "juridico"], nombre: "Servicios legales", tema: "legal",
+    variantes: ["Servicios legales laborales", "Trámites notariales", "Registro de marca", "Avalúo de bienes", "Patrocinio legal en un juicio"] },
+  { claves: ["seleccion", "reclutamiento", "headhunting", "temporal", "psicometrica", "tercerizacion", "outsourcing", "bienestar"], nombre: "Selección de personal", tema: "rrhh",
+    variantes: ["Selección de personal", "Personal temporal", "Pruebas psicométricas para candidatos", "Programa de bienestar laboral", "Medición de clima laboral"] },
+  { claves: ["marketing", "redes", "social", "community", "pauta", "diseño", "diseno", "web", "seo", "video", "fotografia"], nombre: "Marketing digital", tema: "marketing",
+    variantes: ["Manejo de redes sociales", "Pauta digital en redes sociales", "Diseño gráfico de piezas", "Desarrollo de página web", "Producción de videos corporativos", "Fotografía profesional de productos"] },
+  { claves: ["regalo", "trofeo", "placa", "agenda", "calendario", "termo", "taza"], nombre: "Artículos promocionales", tema: "publicidad",
+    variantes: ["Regalos corporativos", "Trofeos y placas de reconocimiento", "Agendas y calendarios corporativos (artículos promocionales)"] },
+  // Documentos, calibración y certificación (UNSPSC 78, 81, 83)
+  { claves: ["custodia", "digitalizacion", "escaneo", "documental", "destruccion"], nombre: "Gestión documental", tema: "documental",
+    variantes: ["Custodia de archivos", "Digitalización de documentos", "Destrucción de documentos", "Gestión documental"] },
+  { claves: ["calibracion", "certificacion", "iso", "ensayo", "laboratorio", "inspeccion", "monitoreo"], nombre: "Calibración y certificación", tema: "calibracion",
+    variantes: ["Calibración de equipos", "Certificación ISO 9001", "Ensayos de laboratorio", "Inspección técnica de equipos", "Monitoreo ambiental"] },
+  // Servicios generales y logística (UNSPSC 78)
+  { claves: ["taxi", "bus", "furgoneta", "flete", "logistica", "carga", "distribucion"], nombre: "Transporte y fletes", tema: "vehiculos",
+    variantes: ["Transporte de carga (fletes)", "Transporte de personal en bus", "Servicio de taxis para el personal (transporte)", "Distribución de mercadería (transporte)"] },
+  { claves: ["lavanderia", "lavado"], nombre: "Lavandería (limpieza)", tema: "limpieza",
+    variantes: ["Lavandería de mantelería y cortinas", "Lavado de cortinas y alfombras (limpieza)"] },
+  { claves: ["ascensor", "elevador", "bomba", "generador", "transformador"], nombre: "Mantenimiento de instalaciones", tema: "mantenimiento",
+    variantes: ["Mantenimiento de ascensores", "Mantenimiento de bombas de agua", "Mantenimiento de generadores"] },
+  { claves: ["sonido", "parlante", "microfono", "amplificacion"], nombre: "Equipos audiovisuales de sonido", tema: "audiovisual",
+    variantes: ["Equipos audiovisuales de sonido para el auditorio", "Micrófonos para la sala de reuniones (equipos audiovisuales)"] },
 ];
 
 const normalizar = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -145,4 +222,38 @@ export function opcionesParaTitulo(texto: string, max = 8): string[] {
   for (const p of ps) for (const v of p.variantes) if (normalizar(v) !== t && !salida.includes(v)) salida.push(v);
   if (ps.length > 1) for (const p of ps) if (!salida.includes(p.nombre)) salida.unshift(p.nombre);
   return salida.slice(0, max);
+}
+
+/** Lo que escribió, sin verbos de pedido al inicio («necesito comprar sillas» → «sillas»). */
+function nucleo(texto: string): string {
+  return texto
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/^((necesito|necesitamos|requiero|requerimos|quiero|queremos|se necesita|se requiere)\s+)?((comprar|contratar|adquirir|alquilar|compra de|contrataci[oó]n de|adquisici[oó]n de)\s+)?/i, "")
+    .replace(/[.,;:]+$/, "");
+}
+
+const ARMADOS: Record<string, string[]> = {
+  PRODUCTO: ["Compra de {x}", "Reposición de {x}", "Alquiler de {x}"],
+  SERVICIO: ["Servicio de {x}", "Mantenimiento de {x}", "Reparación de {x}"],
+  RENOVACION: ["Renovación del servicio de {x}", "Renovación del contrato de {x}"],
+  PROYECTO: ["Implementación de {x}", "Instalación de {x}", "Adecuación de {x}"],
+  ESTUDIO_MERCADO: ["Cotización de {x}", "Opciones de proveedores de {x}"],
+  COMPARAR_OFERTAS: ["Comparación de ofertas de {x}", "Compra de {x}"],
+};
+
+/**
+ * Para una palabra que no está en el catálogo: arma opciones solo con lo que la persona escribió,
+ * según el tipo de necesidad. No agrega marcas, medidas, precios ni proveedores.
+ */
+export function ideasConPalabra(texto: string, necesidad?: string | null, max = 4): string[] {
+  const x = nucleo(texto);
+  const letras = x.replace(/[^a-záéíóúñü]/gi, "");
+  if (letras.length < 4 || x.split(" ").length > 5 || productosReconocidos(texto).length) return [];
+  const xm = x.charAt(0).toLowerCase() + x.slice(1);
+  const plantillas = necesidad && ARMADOS[necesidad] ? ARMADOS[necesidad] : [...ARMADOS.PRODUCTO.slice(0, 2), ARMADOS.SERVICIO[0]];
+  return plantillas
+    .map((p) => p.replace("{x}", xm))
+    .filter((v) => normalizar(v) !== normalizar(texto.trim()))
+    .slice(0, max);
 }

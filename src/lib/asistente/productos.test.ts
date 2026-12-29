@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { estadoInicial, temasDetectados, type EstadoAsistente } from "./motor";
-import { opcionesParaTitulo, productosReconocidos, PRODUCTOS, singular } from "./productos";
+import { ideasConPalabra, opcionesParaTitulo, productosReconocidos, PRODUCTOS, singular } from "./productos";
 import { sugerirTitulo } from "./autocompletar";
 import { fichasDe } from "./conocimiento";
 import { TEMAS } from "./catalogo";
@@ -63,5 +63,35 @@ describe("cada opción lleva a preguntas acordes", () => {
   it("las opciones no incluyen marcas ni precios", () => {
     const todo = PRODUCTOS.flatMap((p) => [p.nombre, ...p.variantes]).join(" ");
     expect(todo).not.toMatch(/\$|USD|\d+[.,]\d{2}/);
+  });
+
+  it("cada tipo de compra tiene al menos un producto en el catálogo de palabras", () => {
+    const conProducto = new Set(PRODUCTOS.map((p) => p.tema));
+    expect(TEMAS.filter((t) => !conProducto.has(t.id)).map((t) => t.id)).toEqual([]);
+  });
+
+  it("reconoce palabras de familias nuevas (embalaje, químicos, arriendos, jardinería, residuos, legal…)", () => {
+    const casos: [string, string][] = [
+      ["pallets", "embalaje"], ["lubricantes", "quimicos"], ["arriendo", "inmuebles"], ["jardin", "jardineria"],
+      ["reciclaje", "residuos"], ["abogado", "legal"], ["montacargas", "maquinaria"], ["refrigeradora", "electrodomesticos"],
+      ["calibracion", "calibracion"], ["custodia", "documental"], ["almuerzos", "alimentacion"], ["marketing", "marketing"], ["community", "marketing"],
+      ["seleccion", "rrhh"], ["llantas", "vehiculos"], ["tablet", "computadoras"],
+    ];
+    for (const [palabra, tema] of casos) expect(productosReconocidos(palabra).map((p) => p.tema), palabra).toContain(tema);
+  });
+
+  it("una palabra fuera del catálogo recibe ideas armadas solo con lo que escribió", () => {
+    expect(ideasConPalabra("bebederos", "PRODUCTO")).toEqual(["Compra de bebederos", "Reposición de bebederos", "Alquiler de bebederos"]);
+    expect(ideasConPalabra("Necesito comprar bebederos", "SERVICIO")[0]).toBe("Servicio de bebederos");
+    expect(ideasConPalabra("ab", "PRODUCTO")).toEqual([]);
+    expect(ideasConPalabra("mesas", "PRODUCTO")).toEqual([]); // ya está en el catálogo
+    const t = sugerirTitulo(e({ titulo: "bebederos", necesidad_tipo: "PRODUCTO" }));
+    expect(t[0]).toBe("Compra de bebederos");
+    for (const v of ideasConPalabra("bebederos", "PROYECTO")) expect(v).toMatch(/bebederos$/);
+  });
+
+  it("«preparación» o «inmuebles» no se confunden con mantenimiento o mobiliario", () => {
+    expect(temasDetectados(e({ titulo: "Preparación de alimentos para el personal" })).map((x) => x.id)).not.toContain("mantenimiento");
+    expect(temasDetectados(e({ titulo: "Arriendo de inmuebles" })).map((x) => x.id)).toEqual(["inmuebles"]);
   });
 });

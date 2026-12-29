@@ -19,7 +19,7 @@ import { CAMPOS_CON_NO_SE } from "@/lib/asistente/calidad";
 import { fichasDe, fijarAtributo, valorAtributo, type FichaTema } from "@/lib/asistente/conocimiento";
 import { actualizarDerivado, desactualizados, mantenerDerivado, quitarRestos, reconciliar, restosDeOtroTema } from "@/lib/asistente/derivados";
 import { ejemploDelTema, IMPACTOS, MOTIVOS, requisitosMinimos, situacionesDisponibles, situacionesElegidas } from "@/lib/asistente/especialista";
-import { productosReconocidos } from "@/lib/asistente/productos";
+import { ideasConPalabra, productosReconocidos } from "@/lib/asistente/productos";
 import { fechasRapidas, MESES_FRECUENTES, PARTIDAS, REFERENCIAS_MONTO, sugerirAfectados, sugerirCantidad, sugerirDescripcionItem, sugerirDetalleUrgencia, sugerirMedida, sugerirPregunta, sugerirProveedor, sugerirReporto, sugerirTitulo, sugerirUbicacion, sugerirUnidad, sugerirUso, sugerirUsuarios, sumarDias, type ContextoAutocompletar } from "@/lib/asistente/autocompletar";
 import { CorreosInformar } from "./CorreosInformar";
 import { informeSolicitud } from "@/lib/asistente/correo";
@@ -512,7 +512,7 @@ export function Asistente({ inicial, centros, categorias, plazos, criterios, hoy
                 <p className="text-xs text-slate-500"><Marca /> necesario para enviar (usa las sugerencias de un clic; solo algunos datos permiten «No lo sé todavía») · <Marca recomendado /> ayuda a cotizar mejor · <Marca opcional /> si lo tienes</p>
                 <Campo campo="titulo" etiqueta={TITULO_POR_NECESIDAD[e.necesidad_tipo][0]} porque="Es el nombre corto con el que el Analista de Compras identificará tu solicitud.">
                   <input aria-label="Qué necesitas" className={clase} maxLength={150} value={e.titulo} placeholder={TITULO_POR_NECESIDAD[e.necesidad_tipo][1]} onChange={(x) => cambiar({ titulo: x.target.value })} />
-                  <Rapidas etiqueta={e.titulo.trim().length < 3 ? "Ejemplos frecuentes:" : productosReconocidos(e.titulo).length ? `Opciones para «${e.titulo.trim()}»:` : "O usa:"} opciones={sugerirTitulo(e)} ocultar={e.titulo} elegir={(v) => cambiar({ titulo: v })} />
+                  <Rapidas etiqueta={e.titulo.trim().length < 3 ? "Ejemplos frecuentes:" : productosReconocidos(e.titulo).length ? `Opciones para «${e.titulo.trim()}»:` : ideasConPalabra(e.titulo, e.necesidad_tipo).length ? `Ideas con «${e.titulo.trim()}»:` : "O usa:"} opciones={sugerirTitulo(e)} ocultar={e.titulo} elegir={(v) => cambiar({ titulo: v })} />
                   <GuiaTexto valor={e.titulo} campo="titulo" necesidad={e.necesidad_tipo} aplicar={(v) => cambiar({ titulo: v })} />
                 </Campo>
                 <Campo campo="problema" etiqueta="¿Qué problema o necesidad buscas resolver?" porque="Ayuda a Compras a proponer alternativas, incluso mejores que la que imaginas.">
