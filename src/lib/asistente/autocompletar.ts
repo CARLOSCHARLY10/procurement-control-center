@@ -6,6 +6,7 @@
  * aprobaciones: solo reutiliza datos del solicitante y frases genéricas que él
  * elige y puede editar.
  */
+import { ideasConPalabra, opcionesParaTitulo } from "./productos";
 import { MULETILLAS, UNIDADES } from "./catalogo";
 import { temasDetectados, type EstadoAsistente } from "./motor";
 import { fichasDe, MEDIDAS_GENERALES } from "./conocimiento";
@@ -53,8 +54,14 @@ const temas = (e: EstadoAsistente) => new Set(temasDetectados(e).map((x) => x.id
 
 /** Título: ejemplos según la necesidad y lo que ya contó en el problema. */
 export function sugerirTitulo(e: EstadoAsistente): string[] {
+  // Reconoce la palabra que está escribiendo («mesas», «mes», «toner») y propone opciones más precisas
+  const reconocidas = opcionesParaTitulo(e.titulo);
+  if (reconocidas.length) return reconocidas;
   const n = e.necesidad_tipo || "OTRO";
   const deTemas = temasDetectados({ ...e, titulo: "" }).map((x) => x.nombre);
+  // Palabra fuera del catálogo: ideas armadas con lo que escribió, antes de las genéricas
+  const ideas = ideasConPalabra(e.titulo, e.necesidad_tipo);
+  if (ideas.length) return unicas([...ideas, ...deTemas, ...MULETILLAS.titulo[n]], 8);
   return unicas([...deTemas, ...MULETILLAS.titulo[n]], 8);
 }
 
@@ -221,6 +228,8 @@ export function sugerirPregunta(id: string, e: EstadoAsistente, ctx: ContextoAut
     case "puntos_red":
     case "personas_cafeteria":
     case "viajeros":
+    case "comensales":
+    case "vacantes":
       return { modo: "reemplazar", opciones: unicas([...numerosMencionados(e.usuarios, e.items[0]?.cantidad, e.problema, e.titulo), "1", "5", "10", "20", "50"], 6) };
     case "personas_uniforme":
       return { modo: "reemplazar", opciones: unicas([...numerosMencionados(e.usuarios, e.problema).map((n) => `${n} personas, 3 mudas cada una`), "Según la lista de tallas que adjunto", "10 personas, 2 mudas cada una"], 4) };
@@ -240,6 +249,14 @@ export function sugerirPregunta(id: string, e: EstadoAsistente, ctx: ContextoAut
       return { modo: "reemplazar", opciones: unicas([ubic ? `Todo ${ubic}` : "", "Bodega y oficinas", "Cocina y comedor", "Áreas externas"], 4) };
     case "sala_audiovisual":
       return { modo: "reemplazar", opciones: unicas([ubic ? `${ubic}` : "", "Sala de reuniones para 8 personas", "Sala de directorio para 14 personas", "Auditorio"], 4) };
+    case "zona_inmueble":
+      return { modo: "reemplazar", opciones: unicas([ubic ? `Cerca de ${ubic}` : "", "Norte de la ciudad", "Centro de la ciudad", "Zona industrial"], 4) };
+    case "uso_maquinaria":
+      return { modo: "reemplazar", opciones: unicas([e.problema ? t(e.problema).split(/[.;\n]/)[0] : "", "Mover mercadería en la bodega", "Línea de producción", "Trabajos de mantenimiento"], 4) };
+    case "uso_cocina":
+      return { modo: "reemplazar", opciones: unicas([ubic ? `${ubic}` : "", ...numerosMencionados(e.usuarios, e.problema).map((n) => `Comedor del personal, ${n} personas`), "Comedor del personal", "Cocina de la oficina"], 4) };
+    case "norma_certificacion":
+      return { modo: "reemplazar", opciones: ["ISO 9001", "ISO 14001", "ISO 45001", "Requisito del cliente", "Requisito de la autoridad", "No lo sé"] };
     default:
       return null;
   }

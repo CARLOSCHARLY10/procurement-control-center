@@ -88,7 +88,7 @@ export type Tema = {
 export const TEMAS: Tema[] = [
   {
     id: "computadoras", nombre: "Equipos de cómputo",
-    patron: /(computador|computadora|laptop|port[aá]til|notebook|\bpc\b|desktop|estaci[oó]n(es)? de trabajo|equipos? de c[oó]mputo)/i,
+    patron: /(computador|computadora|laptop|monitor(es)?\b|servidor(es)?\b|tablets?\b|teclados?\b|\bmouse\b|discos? (duros?|externos?|s[oó]lidos?)|perif[eé]ricos|port[aá]til|notebook|\bpc\b|desktop|estaci[oó]n(es)? de trabajo|equipos? de c[oó]mputo)/i,
     preguntas: [
       { id: "tipo_equipo", texto: "Para que Compras pueda identificar las alternativas adecuadas, ¿qué tipo de computadoras necesitas?", tipo: "opciones",
         opciones: ["Computadoras de escritorio", "Laptops", "Estaciones de trabajo", "Equipos especializados", "No estoy seguro"] },
@@ -103,7 +103,7 @@ export const TEMAS: Tema[] = [
   },
   {
     id: "mantenimiento", nombre: "Mantenimiento",
-    patron: /(mantenimiento|reparaci[oó]n|reparar|arreglo)/i,
+    patron: /(mantenimiento|\breparaci[oó]n|\breparar|\barreglo)/i,
     preguntas: [
       { id: "objeto_mantenimiento", texto: "¿Mantenimiento de qué equipos o instalaciones?", tipo: "texto", ejemplo: "Ej.: 4 equipos de aire acondicionado split de 24.000 BTU" },
       { id: "tipo_mantenimiento", texto: "¿Es preventivo, correctivo o integral?", tipo: "opciones", opciones: ["Preventivo", "Correctivo", "Integral (preventivo y correctivo)", "No estoy seguro"] },
@@ -119,7 +119,7 @@ export const TEMAS: Tema[] = [
     categoria: ["tecnolog", "suministro", "oficina"], adjuntos: "Una foto de la etiqueta del equipo ayuda a identificar el modelo.",
   },
   {
-    id: "mobiliario", nombre: "Mobiliario", patron: /(silla|escritorio|mueble|mobiliario|archivador|estanter)/i,
+    id: "mobiliario", nombre: "Mobiliario", patron: /(silla|(?<!(computadoras?|computador(es)?|equipos?|pc|monitores|monitor|calculadoras?) de )escritorio|(?<!in)mueble|mobiliario|archivador|estanter|\bmesas?\b(?!\s+de\s+(ayuda|servicio|partes))|\bsof[aá]s?\b|lockers?|casilleros?|pizarr[oó]n|pizarras?\b|repisas?)/i,
     preguntas: [
       { id: "medidas", texto: "¿Tienes medidas o un espacio definido?", tipo: "texto", campo: "especificaciones", opcional: true, ejemplo: "Ej.: escritorio de 1,20 x 0,60 m, color gris" },
       { id: "ergonomia", texto: "¿Debe cumplir algún requisito ergonómico o de diseño corporativo?", tipo: "opciones", opciones: ["Sí", "No", "No lo sé"] },
@@ -127,7 +127,7 @@ export const TEMAS: Tema[] = [
     categoria: ["mobiliario", "mueble", "oficina"], adjuntos: "Adjunta una foto del espacio o una imagen de referencia.",
   },
   {
-    id: "software", nombre: "Software y licencias", patron: /(software|licencia|suscripci[oó]n|aplicaci[oó]n|sistema inform)/i,
+    id: "software", nombre: "Software y licencias", patron: /(software|licencia|suscripci[oó]n|aplicaci[oó]n|sistema inform|antivirus|hosting|almacenamiento en la nube|servicios? en la nube|correo corporativo)/i,
     preguntas: [
       { id: "usuarios_licencia", texto: "¿Cuántos usuarios o licencias?", tipo: "numero" },
       { id: "modalidad_licencia", texto: "¿Qué modalidad prefieres?", tipo: "opciones", opciones: ["Suscripción anual", "Licencia perpetua", "No lo sé"] },
@@ -135,7 +135,7 @@ export const TEMAS: Tema[] = [
     categoria: ["tecnolog", "software", "sistemas"], adjuntos: "Si tienes una cotización o propuesta del fabricante, adjúntala.",
   },
   {
-    id: "limpieza", nombre: "Limpieza", patron: /(limpieza|aseo|desinfecci)/i, recurrente: true,
+    id: "limpieza", nombre: "Limpieza", patron: /(limpieza|aseo|desinfecci|papel higi[eé]nico|toallas? de papel|jab[oó]n|detergentes?|cloro\b|trapeadores?|escobas?|lavander[ií]a)/i, recurrente: true,
     preguntas: [
       { id: "superficie", texto: "¿Qué superficie o cuántos ambientes?", tipo: "texto", ejemplo: "Ej.: 3 pisos de oficinas, 800 m²" },
       { id: "horario", texto: "¿En qué horario y frecuencia?", tipo: "texto", ejemplo: "Ej.: lunes a viernes de 7:00 a 15:00" },
@@ -143,7 +143,7 @@ export const TEMAS: Tema[] = [
     categoria: ["limpieza", "servicio", "mantenimiento"], adjuntos: "Un plano o fotos de las áreas ayudan a cotizar.",
   },
   {
-    id: "seguridad", nombre: "Seguridad y protección", patron: /(vigilancia|guardia|seguridad|c[aá]mara|epp|protecci[oó]n personal|casco|guante|extintor)/i,
+    id: "seguridad", nombre: "Seguridad y protección", patron: /(vigilancia|guardia|(?<!hojas? de )(?<!fichas? de )seguridad|c[aá]mara|epp|alarmas?\b|control de acceso|cerraduras?|cajas? fuertes?|protecci[oó]n personal|casco|guante|extintor)/i,
     preguntas: [
       { id: "norma", texto: "¿Debe cumplir alguna norma o certificación?", tipo: "texto", opcional: true, ejemplo: "Ej.: EN 374, certificado INEN" },
     ],
@@ -158,7 +158,7 @@ export const TEMAS: Tema[] = [
     categoria: ["capacit", "servicio", "talento"], adjuntos: "Si tienes el temario deseado, adjúntalo.",
   },
   {
-    id: "obra", nombre: "Obra o adecuación", patron: /(\bobras?\b|construcci[oó]n|remodelaci[oó]n|adecuaci[oó]n|instalaci[oó]n el[eé]ctrica|ampliaci[oó]n)/i, proyecto: true,
+    id: "obra", nombre: "Obra o adecuación", patron: /(\bobras?\b|construcci[oó]n|remodelaci[oó]n|adecuaci[oó]n|instalaci[oó]n el[eé]ctrica|ampliaci[oó]n|pintura (de|para) (oficinas|paredes|fachadas?|bodegas?)|impermeabilizaci[oó]n|divisiones? de oficina|cielo raso|gypsum|cerramientos?)/i, proyecto: true,
     preguntas: [
       { id: "planos", texto: "¿Existen planos o diseños aprobados?", tipo: "opciones", opciones: ["Sí", "No", "En elaboración"] },
       { id: "permisos", texto: "¿Requiere permisos municipales u otros?", tipo: "opciones", opciones: ["Sí", "No", "No lo sé"] },
@@ -166,7 +166,7 @@ export const TEMAS: Tema[] = [
     categoria: ["obra", "infraestructura", "construc", "mantenimiento"], adjuntos: "Adjunta planos, fotos del sitio y términos de referencia.",
   },
   {
-    id: "vehiculos", nombre: "Vehículos y transporte", patron: /(veh[ií]culo|camioneta|cami[oó]n|transporte|flota|movilizaci)/i,
+    id: "vehiculos", nombre: "Vehículos y transporte", patron: /(veh[ií]culo|camioneta|cami[oó]n|transporte|flota|movilizaci|llantas?\b|neum[aá]ticos?|combustibles?\b|gasolina|peajes?\b|motocicletas?|\bmotos?\b)/i,
     preguntas: [
       { id: "modalidad_vehiculo", texto: "¿Compra, alquiler o servicio de transporte?", tipo: "opciones", opciones: ["Compra", "Alquiler", "Servicio de transporte"] },
     ],
@@ -174,7 +174,7 @@ export const TEMAS: Tema[] = [
   },
   {
     id: "utiles", nombre: "Útiles y suministros de oficina",
-    patron: /(papel|resmas?\b|esferos?\b|bol[ií]grafos?|l[aá]pi(z|ces)|carpetas?\b|grapadora|[uú]tiles de oficina|suministros de oficina|cuadernos?\b)/i, recurrente: true,
+    patron: /((?<!toallas? de )(?<!reciclaje de )papel(?! higi[eé]nico)|resmas?\b|esferos?\b|bol[ií]grafos?|l[aá]pi(z|ces)|carpetas?\b|grapadora|[uú]tiles de oficina|suministros de oficina|cuadernos?\b)/i, recurrente: true,
     preguntas: [
       { id: "lista_productos", texto: "¿Tienes la lista de productos con sus cantidades?", tipo: "opciones", opciones: ["Sí, la adjunto en la etapa 6", "Son pocos: los detallo en la cantidad"] },
     ],
@@ -208,7 +208,7 @@ export const TEMAS: Tema[] = [
   },
   {
     id: "telefonia", nombre: "Telefonía móvil",
-    patron: /(celular(es)?|tel[eé]fonos? m[oó]vil(es)?|smartphones?|planes? (de datos|m[oó]vil(es)?|celular(es)?)|l[ií]neas? m[oó]vil(es)?|telefon[ií]a)/i,
+    patron: /(celular(es)?|tel[eé]fonos? m[oó]vil(es)?|smartphones?|planes? (de datos|m[oó]vil(es)?|celular(es)?)|l[ií]neas? m[oó]vil(es)?|telefon[ií]a|centrales? telef[oó]nicas?)/i,
     preguntas: [
       { id: "lineas_telefonia", texto: "¿Cuántas líneas o equipos?", tipo: "numero" },
       { id: "con_equipo", texto: "¿Se requieren equipos, plan de servicio o ambos?", tipo: "opciones", opciones: ["Solo equipos", "Solo plan de servicio", "Equipos y plan"] },
@@ -260,7 +260,7 @@ export const TEMAS: Tema[] = [
   },
   {
     id: "publicidad", nombre: "Publicidad e imprenta",
-    patron: /(publicidad|publicitari[oa]s?|material (pop|promocional)|imprenta|volantes?\b|banners?\b|roll ?ups?|tarjetas de presentaci[oó]n|art[ií]culos promocionales|merchandising|se[nñ]al[eé]tica|letreros?)/i,
+    patron: /(publicidad|publicitari[oa]s?|material (pop|promocional)|regalos? corporativos?|trofeos?|placas? de reconocimiento|imprenta|volantes?\b|banners?\b|roll ?ups?|tarjetas de presentaci[oó]n|art[ií]culos promocionales|merchandising|se[nñ]al[eé]tica|letreros?)/i,
     preguntas: [
       { id: "arte", texto: "¿El diseño o arte ya está listo?", tipo: "opciones", opciones: ["Sí, lo adjunto", "No, el proveedor debe diseñarlo", "Lo hará el área de Marketing"] },
     ],
@@ -292,7 +292,7 @@ export const TEMAS: Tema[] = [
   },
   {
     id: "salud", nombre: "Salud ocupacional",
-    patron: /(botiquines?|ex[aá]menes? m[eé]dicos|medicamentos|primeros auxilios|salud ocupacional|insumos m[eé]dicos|chequeos? m[eé]dicos)/i,
+    patron: /(botiquines?|dispensario m[eé]dico|vacunas?\b|vacunaci[oó]n|ex[aá]menes? m[eé]dicos|medicamentos|primeros auxilios|salud ocupacional|insumos m[eé]dicos|chequeos? m[eé]dicos)/i,
     preguntas: [
       { id: "personas_salud", texto: "¿Para cuántas personas o sedes?", tipo: "texto", ejemplo: "Ej.: 150 colaboradores en 3 sedes" },
     ],
@@ -314,8 +314,112 @@ export const TEMAS: Tema[] = [
     ],
     categoria: ["tecnolog", "equipo"], adjuntos: "Adjunta fotos y medidas de la sala.",
   },
+  // Familias adicionales de bienes y servicios indirectos (ordenadas según la clasificación UNSPSC)
+  {
+    id: "embalaje", nombre: "Embalaje y materiales de bodega",
+    patron: /(cajas? de cart[oó]n|cart[oó]n corrugado|stretch ?film|film (estirable|stretch)|\bpal(l)?ets?\b|cintas? de embalaje|materia(l|les) de embalaje|zunchos?|etiquetas? adhesivas|pl[aá]stico de burbujas|fundas? pl[aá]sticas)/i, recurrente: true,
+    preguntas: [
+      { id: "uso_embalaje", texto: "¿Para qué se usará el embalaje?", tipo: "opciones", opciones: ["Despacho a clientes", "Almacenamiento en bodega", "Mudanza o traslado interno"] },
+    ],
+    categoria: ["suministro", "logist", "bodega"], adjuntos: "Adjunta las medidas de lo que se va a embalar o una foto del embalaje actual.",
+  },
+  {
+    id: "quimicos", nombre: "Insumos industriales y químicos",
+    patron: /(lubricantes?|aceites? (industriales?|hidr[aá]ulicos?|de motor|dieléctricos?)|grasas? industriales?|solventes?|qu[ií]micos? (industriales?|para)|productos? qu[ií]micos?|gases? industriales?|ox[ií]geno industrial|cilindros? de gas|di[oó]xido de carbono|nitr[oó]geno)/i, recurrente: true,
+    preguntas: [
+      { id: "manejo_quimico", texto: "¿Se necesita la hoja de seguridad (MSDS) del producto?", tipo: "opciones", opciones: ["Sí, es obligatoria", "No lo sé"] },
+    ],
+    categoria: ["suministro", "industrial", "mantenimiento"], adjuntos: "Adjunta la ficha técnica o la etiqueta del producto que se usa hoy.",
+  },
+  {
+    id: "alimentacion", nombre: "Alimentación del personal",
+    patron: /(servicio de (alimentaci[oó]n|comedor)|comedor (del|para el) personal|almuerzos? (para|del) (el )?personal|v[ií]veres|canastas? navide[nñ]as|alimentos? (para|del) (el )?personal|men[uú] diario)/i,
+    preguntas: [
+      { id: "comensales", texto: "¿Para cuántas personas al día?", tipo: "numero" },
+    ],
+    categoria: ["servicios generales", "alimenta"], adjuntos: "Adjunta el número de personas por turno y sede.",
+  },
+  {
+    id: "legal", nombre: "Servicios legales y notariales",
+    patron: /(abogad[oa]s?|servicios? legal(es)?|estudio jur[ií]dico|notar[ií]as?|notariales?|tr[aá]mites? legales|patrocinio (legal|judicial)|registro de marcas?|propiedad intelectual|peritajes?|aval[uú]os?)/i,
+    preguntas: [
+      { id: "materia_legal", texto: "¿De qué materia es el asunto?", tipo: "opciones", opciones: ["Laboral", "Tributaria", "Societaria", "Contratos", "Otra"] },
+    ],
+    categoria: ["consultor", "servicios profesionales", "legal"], adjuntos: "Adjunta los documentos del caso (contrato, notificación o resolución).",
+  },
+  {
+    id: "rrhh", nombre: "Selección y personal temporal",
+    patron: /(selecci[oó]n de personal|reclutamiento|head ?hunting|personal temporal|tercerizaci[oó]n de personal|outsourcing de personal|pruebas psicom[eé]tricas|evaluaci[oó]n(es)? psicol[oó]gicas?|bienestar (laboral|del personal)|clima laboral)/i,
+    preguntas: [
+      { id: "vacantes", texto: "¿Cuántas personas o vacantes?", tipo: "numero" },
+    ],
+    categoria: ["servicios profesionales", "consultor", "recursos humanos"], adjuntos: "Adjunta el perfil del cargo o la descripción de funciones.",
+  },
+  {
+    id: "marketing", nombre: "Marketing digital y medios",
+    patron: /(marketing digital|redes sociales|community manager|pauta digital|dise[nñ]o gr[aá]fico|p[aá]gina web|sitio web|posicionamiento (web|seo)|\bseo\b|producci[oó]n (de videos?|audiovisual)|fotograf[ií]a (profesional|de productos?))/i,
+    preguntas: [
+      { id: "objetivo_campana", texto: "¿Qué se busca lograr?", tipo: "opciones", opciones: ["Dar a conocer un producto o servicio", "Atraer clientes nuevos", "Comunicación interna", "Mejorar la imagen de la empresa"] },
+    ],
+    categoria: ["publicidad", "marketing", "servicios profesionales"], adjuntos: "Adjunta el manual de marca y ejemplos de referencia.",
+  },
+  {
+    id: "jardineria", nombre: "Jardinería y áreas verdes",
+    patron: /(jardiner[ií]a|jard[ií]n(es)?\b|[aá]reas? verdes|\bpoda\b|c[eé]sped|paisajismo|plantas? ornamentales)/i, recurrente: true,
+    preguntas: [
+      { id: "superficie_jardin", texto: "¿Qué superficie aproximada tienen las áreas verdes?", tipo: "opciones", opciones: ["Menos de 200 m²", "Entre 200 y 1.000 m²", "Más de 1.000 m²", "No lo sé"] },
+    ],
+    categoria: ["servicios generales", "mantenimiento"], adjuntos: "Adjunta fotos o un plano de las áreas verdes.",
+  },
+  {
+    id: "inmuebles", nombre: "Arriendo de inmuebles",
+    patron: /((arriendo|alquiler|arrendamiento) de (oficinas?|bodegas?|locales?|inmuebles?|parqueaderos?|galp[oó]n|galpones)|coworking|parqueaderos? (para|del) (el )?personal|al[ií]cuotas?)/i,
+    preguntas: [
+      { id: "zona_inmueble", texto: "¿En qué ciudad y sector se necesita?", tipo: "texto", ejemplo: "Ej.: Guayaquil, norte, cerca de la Av. Francisco de Orellana" },
+    ],
+    categoria: ["arriendo", "servicios generales", "inmueble"], adjuntos: "Adjunta los requisitos del espacio (metros, accesos, parqueos).",
+  },
+  {
+    id: "maquinaria", nombre: "Maquinaria y equipos industriales",
+    patron: /(maquinaria|montacargas|apiladores?\b|compresor(es)? (de aire|industriales?)|transpaletas?|gr[uú]as? (horquilla|industriales?)|equipos? (industriales|de producci[oó]n|pesados?)|soldadoras?|calderos?\b|calderas?\b)/i,
+    preguntas: [
+      { id: "uso_maquinaria", texto: "¿Para qué proceso o trabajo se usará?", tipo: "texto", ejemplo: "Ej.: mover pallets de hasta 1.500 kg en la bodega central" },
+    ],
+    categoria: ["equipo", "industrial", "mantenimiento"], adjuntos: "Adjunta la ficha del equipo actual o fotos del lugar de trabajo.",
+  },
+  {
+    id: "electrodomesticos", nombre: "Electrodomésticos y equipos de cocina",
+    patron: /(electrodom[eé]sticos?|refrigeradoras?|refrigeradores?\b|neveras?\b|microondas|cafeteras?\b|dispensador(es)? de agua|cocinas? (de inducci[oó]n|industriales?)|hornos?\b|licuadoras?|congelador(es)?)/i,
+    preguntas: [
+      { id: "uso_cocina", texto: "¿Dónde y para cuántas personas se usará?", tipo: "texto", ejemplo: "Ej.: comedor del personal, 40 personas por turno" },
+    ],
+    categoria: ["equipo", "servicios generales"], adjuntos: "Adjunta fotos y medidas del espacio donde irá.",
+  },
+  {
+    id: "documental", nombre: "Gestión documental y archivo",
+    patron: /(custodia de (archivos?|documentos)|digitalizaci[oó]n de (documentos|archivos?)|gesti[oó]n documental|destrucci[oó]n (de documentos|segura)|archivo (f[ií]sico|pasivo)|escaneo de documentos)/i,
+    preguntas: [
+      { id: "volumen_archivo", texto: "¿Cuánto archivo es aproximadamente?", tipo: "opciones", opciones: ["Hasta 100 cajas", "Entre 100 y 1.000 cajas", "Más de 1.000 cajas", "No lo sé"] },
+    ],
+    categoria: ["servicios generales", "logist"], adjuntos: "Adjunta el inventario o una foto del archivo actual.",
+  },
+  {
+    id: "residuos", nombre: "Gestión de residuos y reciclaje",
+    patron: /(gesti[oó]n de (residuos|desechos)|residuos (peligrosos|s[oó]lidos|electr[oó]nicos|reciclables)|desechos (peligrosos|electr[oó]nicos)|reciclaje|chatarra|gestor ambiental)/i, recurrente: true,
+    preguntas: [
+      { id: "tipo_residuo", texto: "¿Qué tipo de residuos?", tipo: "opciones", opciones: ["Comunes", "Reciclables", "Peligrosos", "Electrónicos", "No lo sé"] },
+    ],
+    categoria: ["servicios generales", "ambiental"], adjuntos: "Adjunta el registro de residuos generados o fotos.",
+  },
+  {
+    id: "calibracion", nombre: "Calibración, certificaciones y ensayos",
+    patron: /(calibraci[oó]n|certificaci[oó]n (iso|de equipos|de calidad|ambiental)|ensayos? de laboratorio|an[aá]lisis de laboratorio|inspecci[oó]n t[eé]cnica|auditor[ií]a de certificaci[oó]n|medici[oó]n(es)? ambientales|monitoreo ambiental)/i,
+    preguntas: [
+      { id: "norma_certificacion", texto: "¿Bajo qué norma o requisito?", tipo: "texto", ejemplo: "Ej.: ISO 9001:2015, requisito del cliente o de la autoridad ambiental" },
+    ],
+    categoria: ["servicios profesionales", "consultor", "calidad"], adjuntos: "Adjunta la lista de equipos o el requisito de la norma.",
+  },
 ];
-
 /** Ejemplos de buenas descripciones (se muestran como ayuda). */
 export const EJEMPLOS: Record<NecesidadTipo, { mal: string; bien: string }> = {
   PRODUCTO: { mal: "Necesitamos computadoras.", bien: "Necesitamos 10 laptops para los asesores comerciales que trabajan en campo. Los equipos actuales tienen más de 6 años y se bloquean al usar el sistema de pedidos. Deben tener 16 GB de RAM y batería de al menos 8 horas." },
