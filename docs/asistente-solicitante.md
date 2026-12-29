@@ -241,11 +241,18 @@ Para cada tema:
 - **Compatibilidad:** no se borra nada. Las solicitudes que ya estaban en aprobación terminan con los aprobadores. El rol Aprobador, las reglas y el historial se conservan. El administrador puede volver al flujo anterior en «Reglas de aprobación» → «Quién aprueba las solicitudes», o con `update public.configuracion_flujo set aprobacion_por_analista = false;`.
 - **Base de datos:** migración `20261214000016_aprobacion_por_analista.sql`. Agrega la tabla `configuracion_flujo` (una fila, solo el administrador la cambia, con auditoría) y el tipo de nivel `ANALISTA_COMPRAS`. Actualiza `solicitud_enviar`, `solicitud_decidir`, `solicitud_asignar` y `solicitud_verificar_aprobacion`, y agrega `solicitudes_sin_analista`.
 
+### Sugerencias según la palabra que se escribe (29/12/2026, sin IA)
+
+- Mientras el solicitante escribe qué necesita, el asistente reconoce la palabra, también por su inicio, sin tildes, mayúsculas ni plural («MES», «mesas», «toner»). En lugar de los ejemplos genéricos, ofrece opciones más precisas, por ejemplo «Mesas de reunión», «Mesas de trabajo» o «Mesas plegables».
+- El catálogo `src/lib/asistente/productos.ts` tiene 40 productos y servicios frecuentes de compras indirectas, con nombres genéricos, sin marcas, proveedores ni precios. Cada uno pertenece a un tema: al elegir una opción, las preguntas siguientes (tipo, material, medidas, criterios de aceptación y adjuntos) se adaptan a ese tema.
+- Se ampliaron los temas: mobiliario reconoce mesas, sofás, lockers y pizarras (no «mesa de ayuda»), y cómputo reconoce monitores. «Computadoras de escritorio» ya no se confunde con mobiliario.
+- Para agregar productos, se suma una entrada en `PRODUCTOS`. Una prueba exige que cada opción se reconozca con su tema y no traiga preguntas de otro.
+
 ## 7. Pruebas
 
 - Base de datos (pgTAP): 370 de 370 (32 nuevas de la aprobación por el analista).
-- Motor, calidad de textos, bloqueo por etapa, correo y textos derivados (Vitest): 150 de 150 (`npm test`).
-- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 16 de 16 de frases rápidas, cantidad, autocompletado y «No lo sé» en datos esenciales + 9 de 9 de ayuda técnica por tema + 12 de 12 de motivo, requisitos mínimos y cantidad en todos los caminos + 15 de 15 de las correcciones del documento de mejoras (texto sin sentido, correo obligatorio, aprobación clasificada y verificada por la Jefatura) + 14 de 14 de sugerencias que se actualizan y nuevos tipos de compra + 5 de 5 de registro abierto + 7 de 7 de app instalable y diseño móvil + 17 de 17 de revisión y aprobación por el Analista de Compras.
+- Motor, calidad de textos, bloqueo por etapa, correo y textos derivados (Vitest): 161 de 161 (`npm test`).
+- Navegador (Playwright, local): 40 de 40 verificaciones de los 13 escenarios + 9 de 9 de permisos por API + 23 de 23 de calidad de textos y bloqueo por etapa + 16 de 16 de tipo automático, urgencia y correo + 16 de 16 de frases rápidas, cantidad, autocompletado y «No lo sé» en datos esenciales + 9 de 9 de ayuda técnica por tema + 12 de 12 de motivo, requisitos mínimos y cantidad en todos los caminos + 15 de 15 de las correcciones del documento de mejoras (texto sin sentido, correo obligatorio, aprobación clasificada y verificada por la Jefatura) + 14 de 14 de sugerencias que se actualizan y nuevos tipos de compra + 5 de 5 de registro abierto + 7 de 7 de app instalable y diseño móvil + 17 de 17 de revisión y aprobación por el Analista de Compras + 5 de 5 de sugerencias según la palabra escrita.
 - `npm run lint` y `npm run build` sin errores.
 
 ## 8. Pendientes

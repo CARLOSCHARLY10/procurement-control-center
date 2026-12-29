@@ -88,7 +88,7 @@ export type Tema = {
 export const TEMAS: Tema[] = [
   {
     id: "computadoras", nombre: "Equipos de cómputo",
-    patron: /(computador|computadora|laptop|port[aá]til|notebook|\bpc\b|desktop|estaci[oó]n(es)? de trabajo|equipos? de c[oó]mputo)/i,
+    patron: /(computador|computadora|laptop|monitor(es)?\b|port[aá]til|notebook|\bpc\b|desktop|estaci[oó]n(es)? de trabajo|equipos? de c[oó]mputo)/i,
     preguntas: [
       { id: "tipo_equipo", texto: "Para que Compras pueda identificar las alternativas adecuadas, ¿qué tipo de computadoras necesitas?", tipo: "opciones",
         opciones: ["Computadoras de escritorio", "Laptops", "Estaciones de trabajo", "Equipos especializados", "No estoy seguro"] },
@@ -119,7 +119,7 @@ export const TEMAS: Tema[] = [
     categoria: ["tecnolog", "suministro", "oficina"], adjuntos: "Una foto de la etiqueta del equipo ayuda a identificar el modelo.",
   },
   {
-    id: "mobiliario", nombre: "Mobiliario", patron: /(silla|escritorio|mueble|mobiliario|archivador|estanter)/i,
+    id: "mobiliario", nombre: "Mobiliario", patron: /(silla|(?<!(computadoras?|computador(es)?|equipos?|pc|monitores|monitor) de )escritorio|mueble|mobiliario|archivador|estanter|\bmesas?\b(?!\s+de\s+(ayuda|servicio|partes))|\bsof[aá]s?\b|lockers?|casilleros?|pizarr[oó]n|pizarras?\b|repisas?)/i,
     preguntas: [
       { id: "medidas", texto: "¿Tienes medidas o un espacio definido?", tipo: "texto", campo: "especificaciones", opcional: true, ejemplo: "Ej.: escritorio de 1,20 x 0,60 m, color gris" },
       { id: "ergonomia", texto: "¿Debe cumplir algún requisito ergonómico o de diseño corporativo?", tipo: "opciones", opciones: ["Sí", "No", "No lo sé"] },

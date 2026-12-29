@@ -99,7 +99,7 @@ export const CONOCIMIENTO: FichaTema[] = [
     situaciones: { REPOSICION: ["los muebles están rotos o inestables", "el personal reporta molestias por falta de ergonomía"], CRECIMIENTO: ["se habilitaron nuevos puestos de trabajo"], NORMATIVA: ["lo pidió el área de Seguridad y Salud Ocupacional"] },
     medidas: ["puestos de trabajo", "ambientes"],
     atributos: [
-      { nombre: "Tipo", opciones: ["Silla operativa", "Silla ejecutiva", "Escritorio", "Archivador", "Estantería"] },
+      { nombre: "Tipo", opciones: ["Silla operativa", "Silla ejecutiva", "Escritorio", "Mesa de reunión", "Mesa de trabajo", "Archivador", "Estantería"] },
       { nombre: "Material", opciones: ["Melamina", "Metal", "Madera", "Malla y tela"] },
       { nombre: "Ergonomía", opciones: ["Altura regulable", "Soporte lumbar", "Apoyabrazos regulables"] },
       { nombre: "Color", opciones: ["Negro", "Gris", "Según la imagen corporativa"] },

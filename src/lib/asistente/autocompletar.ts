@@ -6,6 +6,7 @@
  * aprobaciones: solo reutiliza datos del solicitante y frases genéricas que él
  * elige y puede editar.
  */
+import { opcionesParaTitulo } from "./productos";
 import { MULETILLAS, UNIDADES } from "./catalogo";
 import { temasDetectados, type EstadoAsistente } from "./motor";
 import { fichasDe, MEDIDAS_GENERALES } from "./conocimiento";
@@ -53,6 +54,9 @@ const temas = (e: EstadoAsistente) => new Set(temasDetectados(e).map((x) => x.id
 
 /** Título: ejemplos según la necesidad y lo que ya contó en el problema. */
 export function sugerirTitulo(e: EstadoAsistente): string[] {
+  // Reconoce la palabra que está escribiendo («mesas», «mes», «toner») y propone opciones más precisas
+  const reconocidas = opcionesParaTitulo(e.titulo);
+  if (reconocidas.length) return reconocidas;
   const n = e.necesidad_tipo || "OTRO";
   const deTemas = temasDetectados({ ...e, titulo: "" }).map((x) => x.nombre);
   return unicas([...deTemas, ...MULETILLAS.titulo[n]], 8);
